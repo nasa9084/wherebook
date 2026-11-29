@@ -85,6 +85,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardTestHost
+        # 空にしておかないと、XcodeGen がソースの中の Info.plist（キーボード拡張機能のもの）を使う
+        INFOPLIST_FILE: ""
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 
