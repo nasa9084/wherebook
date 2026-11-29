@@ -21,9 +21,52 @@ struct TimelineRow: Identifiable {
 
 /// 期間で調べた結果
 struct TimelineResult {
-    var path: [CLLocationCoordinate2D] = []
+    /// 地図に描く線の 1 点（いつ、どこにいたか）
+    struct Sample {
+        let time: Date
+        let coordinate: CLLocationCoordinate2D
+    }
+
+    /// 時刻の順に並んだ点（多いときは間引いてある）
+    var samples: [Sample] = []
     var rows: [TimelineRow] = []
     var pointCount = 0
+
+    var path: [CLLocationCoordinate2D] {
+        samples.map(\.coordinate)
+    }
+
+    /// その時刻にいた場所。記録が 10 分以上あいている間は、あく前の場所にいたことにする
+    func coordinate(at time: Date) -> CLLocationCoordinate2D? {
+        guard let first = samples.first, let last = samples.last else { return nil }
+        if time <= first.time { return first.coordinate }
+        if time >= last.time { return last.coordinate }
+        // time より後の最初の点を二分探索で探す
+        var low = 0
+        var high = samples.count - 1
+        while low < high {
+            let middle = (low + high) / 2
+            if samples[middle].time <= time {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        let after = samples[low]
+        let before = samples[low - 1]
+        let gap = after.time.timeIntervalSince(before.time)
+        guard gap > 0, gap < 10 * 60 else { return before.coordinate }
+        let ratio = time.timeIntervalSince(before.time) / gap
+        return CLLocationCoordinate2D(
+            latitude: before.coordinate.latitude + (after.coordinate.latitude - before.coordinate.latitude) * ratio,
+            longitude: before.coordinate.longitude + (after.coordinate.longitude - before.coordinate.longitude) * ratio
+        )
+    }
+
+    /// その時刻の滞在か移動
+    func row(at time: Date) -> TimelineRow? {
+        rows.last { $0.start <= time && time <= ($0.end ?? .distantFuture) }
+    }
 }
 
 @MainActor
@@ -39,9 +82,11 @@ enum LocationQueries {
         result.pointCount = points.count
         // 点が多いときは、地図に描く線を間引く
         let step = max(1, points.count / 3000)
-        result.path = stride(from: 0, to: points.count, by: step).map { points[$0].coordinate }
+        result.samples = stride(from: 0, to: points.count, by: step).map {
+            TimelineResult.Sample(time: points[$0].timestamp, coordinate: points[$0].coordinate)
+        }
         if let last = points.last, step > 1 {
-            result.path.append(last.coordinate)
+            result.samples.append(TimelineResult.Sample(time: last.timestamp, coordinate: last.coordinate))
         }
 
         var cursor = start

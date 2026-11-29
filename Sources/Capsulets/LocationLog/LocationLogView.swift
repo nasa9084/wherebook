@@ -62,6 +62,8 @@ struct TimelineSearchView: View {
 
     @State private var result = TimelineResult()
     @State private var position: MapCameraPosition = .automatic
+    /// スライダーで選んでいる時刻（さわるまでは nil で、地図に印を出さない）
+    @State private var scrubTime: Date?
     /// 一覧の引き出しの段階
     @State private var sheet: SheetDetent = .half
     /// 取っ手を引いている間の高さの変化（上に引くとプラス）
@@ -143,6 +145,7 @@ struct TimelineSearchView: View {
                         .foregroundStyle(.secondary)
                 }
                 .font(.footnote)
+                scrubber
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
@@ -162,6 +165,15 @@ struct TimelineSearchView: View {
                             }
                         }
                         UserAnnotation()
+                        if let scrubTime, let coordinate = result.coordinate(at: scrubTime) {
+                            Annotation("", coordinate: coordinate) {
+                                Circle()
+                                    .fill(Color.orange)
+                                    .stroke(Color.white, lineWidth: 3)
+                                    .frame(width: 20, height: 20)
+                                    .shadow(radius: 2)
+                            }
+                        }
                     }
                     // 一覧に隠れている分だけ、地図の中身を上に寄せる
                     .safeAreaPadding(.bottom, height)
@@ -215,6 +227,44 @@ struct TimelineSearchView: View {
         .onChange(of: end) { _, _ in reload() }
     }
 
+    /// 時刻を動かして、その時刻にいた場所を地図に出すスライダー
+    @ViewBuilder
+    private var scrubber: some View {
+        if let first = result.samples.first?.time, let last = result.samples.last?.time, first < last {
+            let span = last.timeIntervalSince(first)
+            let time = scrubTime ?? last
+            VStack(spacing: 0) {
+                Slider(
+                    value: Binding(
+                        get: { time.timeIntervalSince(first) / span },
+                        set: { scrubTime = first.addingTimeInterval($0 * span) }
+                    ),
+                    in: 0...1
+                )
+                HStack {
+                    if scrubTime == nil {
+                        Text("スライダーを動かすと、その時刻にいた場所を地図に出します")
+                    } else {
+                        Text(LocationQueries.rangeText(from: time, to: nil, showsDate: spansMultipleDays)
+                            .replacingOccurrences(of: "〜", with: ""))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.primary)
+                        Text(scrubTitle(at: time))
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func scrubTitle(at time: Date) -> String {
+        guard let row = result.row(at: time) else { return "" }
+        return row.kind == .stay ? row.title : "移動中"
+    }
+
     private func setDay(offset: Int) {
         let calendar = Calendar.current
         let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: Date())) ?? Date()
@@ -225,6 +275,7 @@ struct TimelineSearchView: View {
     private func reload() {
         let (start, end) = (start, end)
         result = LocationQueries.timeline(from: start, to: end)
+        scrubTime = nil
         position = .automatic
         // 滞在した場所の名前は、あとから調べて付ける
         Task {
