@@ -74,7 +74,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Keyboard
+      # キーボード拡張機能の Info.plist は使わない（使うと、iOS がこのアプリを拡張機能として扱う）
+      - path: Keyboard
+        excludes: [Info.plist]
       - Shared
       - Tests/KeyboardTestHost
     dependencies:
