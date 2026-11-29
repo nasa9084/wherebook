@@ -11,6 +11,11 @@ struct LocationLogSettingsView: View {
     @State private var oldestDate: Date?
     @State private var isConfirmingDeleteOld = false
     @State private var isConfirmingDeleteAll = false
+    @State private var backupDocument: LocationBackupDocument?
+    @State private var isExporting = false
+    @State private var isImporting = false
+    @State private var backupMessage: String?
+    @AppStorage("locationLog.lastBackup") private var lastBackup = 0.0
 
     var body: some View {
         NavigationStack {
@@ -57,6 +62,30 @@ struct LocationLogSettingsView: View {
                 }
 
                 Section {
+                    Button("バックアップを書き出す") {
+                        exportBackup()
+                    }
+                    Button("バックアップから読み込む") {
+                        isImporting = true
+                    }
+                    if lastBackup > 0 {
+                        LabeledContent(
+                            "最後に書き出した日",
+                            value: LocationQueries.dateText(Date(timeIntervalSince1970: lastBackup))
+                        )
+                    }
+                    if let backupMessage {
+                        Text(backupMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("バックアップ")
+                } footer: {
+                    Text("すべての記録を 1 つのファイルにして、「ファイル」で選んだ場所（Google Drive、iCloud Drive など）に保存します。読み込むと、いまの記録にない分だけが足されます。")
+                }
+
+                Section {
                     Button("1年より前の記録を削除", role: .destructive) {
                         isConfirmingDeleteOld = true
                     }
@@ -64,7 +93,7 @@ struct LocationLogSettingsView: View {
                         isConfirmingDeleteAll = true
                     }
                 } footer: {
-                    Text("記録はこの iPhone の中だけに保存しています。")
+                    Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときだけです。")
                 }
             }
             .navigationTitle("足あとの設定")
@@ -92,6 +121,59 @@ struct LocationLogSettingsView: View {
                 Text("元に戻せません。")
             }
             .onAppear(perform: reloadCounts)
+            .fileExporter(
+                isPresented: $isExporting,
+                document: backupDocument,
+                contentType: .gzip,
+                defaultFilename: backupFilename
+            ) { result in
+                switch result {
+                case .success:
+                    lastBackup = Date().timeIntervalSince1970
+                    backupMessage = "書き出しました。"
+                case .failure(let error):
+                    backupMessage = "書き出せませんでした: \(error.localizedDescription)"
+                }
+                backupDocument = nil
+            }
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json]) { result in
+                importBackup(result)
+            }
+        }
+    }
+
+    private var backupFilename: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return "capsulets-footprints-\(formatter.string(from: Date())).json"
+    }
+
+    private func exportBackup() {
+        do {
+            backupDocument = LocationBackupDocument(data: try LocationStore.shared.makeBackup().fileData())
+            isExporting = true
+        } catch {
+            backupMessage = "書き出せませんでした: \(error.localizedDescription)"
+        }
+    }
+
+    private func importBackup(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            // 「ファイル」で選んだ、アプリの外にあるファイルを読むための手続き
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer {
+                if isScoped {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            let backup = try LocationBackup(fileData: Data(contentsOf: url))
+            let added = LocationStore.shared.merge(backup)
+            backupMessage = "読み込みました（点 \(added.points)件、滞在 \(added.visits)件を追加）。"
+            reloadCounts()
+        } catch {
+            backupMessage = "読み込めませんでした: \(error.localizedDescription)"
         }
     }
 

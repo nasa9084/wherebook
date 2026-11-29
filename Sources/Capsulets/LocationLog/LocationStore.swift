@@ -67,6 +67,8 @@ final class LocationStore {
 
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
+    /// バックアップ（LocationBackup.swift）から使う
+    var modelContext: ModelContext { container.mainContext }
     private var lastPointDate: Date?
 
     private init() {
