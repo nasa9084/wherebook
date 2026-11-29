@@ -34,7 +34,8 @@ jobs:
     # テストは秘密の値も書き込みの権限も使わない（フォークからの PR でも同じものが動く）
     permissions:
       contents: read
-    timeout-minutes: 60
+    # PR で待つ分は短く。すべてを動かすとき（毎晩・手動）は長めに取る
+    timeout-minutes: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 40 || 150 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

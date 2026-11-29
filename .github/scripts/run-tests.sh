@@ -6,8 +6,7 @@
 #   app-ui      アプリ本体の画面の UI テストすべて
 #   ui          keyboard-ui と app-ui
 #   all         unit と ui
-# ビルドは最初に 1 回だけ行い（build-for-testing）、スイートごとに test-without-building で動かす。
-# どれかのスイートが失敗しても残りは動かし、最後に失敗として終わる
+# ビルドは最初に 1 回だけ行い（build-for-testing）、選んだスイートをまとめて test-without-building で動かす
 set -euo pipefail
 
 suites=()
@@ -55,27 +54,22 @@ t=$SECONDS
 xcodebuild build-for-testing "${common[@]}" -resultBundlePath build/build.xcresult 2>&1 | quiet
 summary "- ビルド: $((SECONDS - t)) 秒"
 
-# シミュレータはビルドのあとで起動する（ビルドと同時に起動すると、xcodebuild の開始が何分も待たされた）
-t=$SECONDS
-xcrun simctl bootstatus "$UDID" -b >/dev/null
-summary "- シミュレータの起動: $((SECONDS - t)) 秒"
-
-failed=()
+# シミュレータは test-without-building が起動する。
+# 先に自分で起動しておくと（ビルドと同時でも、ビルドのあとでも）、そのあとの xcodebuild の開始が何分も待たされた
+only=()
 for suite in "${suites[@]}"; do
-  t=$SECONDS
-  # shellcheck disable=SC2046
-  if xcodebuild test-without-building "${common[@]}" $(only_testing "$suite") \
-      -parallel-testing-enabled NO \
-      -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
-      -resultBundlePath "build/$suite.xcresult" 2>&1 | quiet; then
-    summary "- $suite: 成功（$((SECONDS - t)) 秒）"
-  else
-    summary "- $suite: **失敗**（$((SECONDS - t)) 秒）"
-    failed+=("$suite")
-  fi
+  # shellcheck disable=SC2207
+  only+=($(only_testing "$suite"))
 done
-
-if [ ${#failed[@]} -gt 0 ]; then
-  echo "失敗したスイート: ${failed[*]}" >&2
-  exit 1
-fi
+t=$SECONDS
+status=0
+xcodebuild test-without-building "${common[@]}" "${only[@]}" \
+  -parallel-testing-enabled NO \
+  -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+  -resultBundlePath build/tests.xcresult 2>&1 | quiet | tee build/test.log || status=$?
+summary "- テスト（シミュレータの起動とアプリの準備を含む）: $((SECONDS - t)) 秒"
+# テストのバンドルごとの件数と時間（テストそのものにかかった時間）
+awk "/^Test Suite '[A-Za-z]+\\.xctest' (passed|failed)/ { split(\$0, a, \"'\"); name = a[2] }
+     /^[[:space:]]+Executed [0-9]+ tests?, with/ && name != \"\" { sub(/^[[:space:]]+/, \"\"); print \"  - \" name \": \" \$0; name = \"\" }" \
+  build/test.log | while read -r line; do summary "$line"; done
+exit $status
