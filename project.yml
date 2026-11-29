@@ -112,20 +112,64 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUITests
         GENERATE_INFOPLIST_FILE: YES
 
+  # アプリ本体の画面とロジックを、キーボード拡張機能なしで置いたもの（Capsulets.app とは別の、テスト用のアプリ）。
+  # 変換エンジンを使わないので、ビルドが速い。起動のしかた（@main）だけはテスト用のものに差し替える
+  AppTestHost:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/Capsulets
+      - Shared
+      - Sources/App/Capsulet.swift
+      - Tests/AppTestHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppTestHost
+        # キーボードのログ（App Group のファイル）を読み書きできるよう、テスト用の App Group を付ける
+        CODE_SIGN_ENTITLEMENTS: Tests/Entitlements/AppTestHost.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+
+  # アプリ本体のロジックのテスト（足あと・ごはんくじ・設定の保存など）
+  AppUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/AppUnitTests
+    dependencies:
+      - target: AppTestHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppUnitTests
+        GENERATE_INFOPLIST_FILE: YES
+
+  # アプリ本体の画面を操作するテスト（ごはんくじ・キーボードの設定・定型文・ログ）
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/AppUITests
+    dependencies:
+      - target: AppTestHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppUITests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
-  KeyboardUnitTests:
+  # テストはすべてこのスキームで動かす。どのテストを動かすかは .github/scripts/run-tests.sh のスイートで選ぶ
+  Tests:
     build:
       targets:
         KeyboardTestHost: all
+        AppTestHost: all
         KeyboardUnitTests: [test]
+        KeyboardUITests: [test]
+        AppUnitTests: [test]
+        AppUITests: [test]
     test:
       targets:
         - KeyboardUnitTests
-  KeyboardUITests:
-    build:
-      targets:
-        KeyboardTestHost: all
-        KeyboardUITests: [test]
-    test:
-      targets:
+        - AppUnitTests
         - KeyboardUITests
+        - AppUITests
