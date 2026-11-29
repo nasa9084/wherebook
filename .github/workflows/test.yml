@@ -1,0 +1,55 @@
+name: Test
+
+# ユニットテストと UI テストは別のジョブで、動かすタイミングを別々に変えられる。
+# - ユニットテスト: push と PR のたびに動く
+# - UI テスト: 同じく push と PR で動くが、リポジトリの変数 UI_TESTS_ON_PUSH を false にすると止まる
+#   （Settings → Secrets and variables → Actions → Variables）。止めても、手動実行では動かせる
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      unit:
+        description: ユニットテストを動かす
+        type: boolean
+        default: true
+      ui:
+        description: UI テストを動かす
+        type: boolean
+        default: true
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests
+    if: github.event_name != 'workflow_dispatch' || inputs.unit
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: .github/scripts/run-tests.sh KeyboardUnitTests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: unit-test-result
+          path: build/KeyboardUnitTests.xcresult
+
+  ui:
+    name: UI tests
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.ui) ||
+      (github.event_name != 'workflow_dispatch' && vars.UI_TESTS_ON_PUSH != 'false')
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: .github/scripts/run-tests.sh KeyboardUITests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-test-result
+          path: build/KeyboardUITests.xcresult

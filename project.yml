@@ -66,3 +66,66 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.Keyboard
         CODE_SIGN_ENTITLEMENTS: Entitlements/CapsuletsKeyboard.entitlements
+
+  # ---- ここから下はテスト用（配布する IPA には入らない） ----
+
+  # キーボードの画面とロジックを、ふつうのアプリの中に置いたもの。テストはこのアプリに対して行う
+  KeyboardTestHost:
+    type: application
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+      - Tests/KeyboardTestHost
+    dependencies:
+      - package: AzooKeyKanaKanjiConverter
+        product: KanaKanjiConverterModuleWithDefaultDictionary
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardTestHost
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+
+  # ロジックのテスト（画面を使わない）
+  KeyboardUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/KeyboardUnitTests
+    dependencies:
+      - target: KeyboardTestHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUnitTests
+        GENERATE_INFOPLIST_FILE: YES
+
+  # 画面を実際に操作するテスト（XCUITest）
+  KeyboardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/KeyboardUITests
+    dependencies:
+      - target: KeyboardTestHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUITests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  KeyboardUnitTests:
+    build:
+      targets:
+        KeyboardTestHost: all
+        KeyboardUnitTests: [test]
+    test:
+      targets:
+        - KeyboardUnitTests
+  KeyboardUITests:
+    build:
+      targets:
+        KeyboardTestHost: all
+        KeyboardUITests: [test]
+    test:
+      targets:
+        - KeyboardUITests
