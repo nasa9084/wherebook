@@ -220,6 +220,7 @@ final class TimelineCoordinateTests: XCTestCase {
 }
 
 /// 表示用の文字。壊れた記録（とても大きい数・数でない値）でも落ちないこと
+@MainActor
 final class LocationTextTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_768_003_200)
 

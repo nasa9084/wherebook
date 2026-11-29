@@ -41,9 +41,6 @@ UDID=$(xcrun simctl list devices available -j | jq -r '
   | sort_by(.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a | tonumber), (.b | tonumber)])
   | last | .value | map(select(.name | startswith("iPhone"))) | first | .udid')
 xcrun simctl list devices available | grep "$UDID"
-# シミュレータの起動には数分かかるので、ビルドの間に済ませておく
-start=$SECONDS
-xcrun simctl boot "$UDID" >/dev/null 2>&1 &
 
 # xcodebuild の細かい出力（コンパイルのコマンドなど）は省く
 quiet() {
@@ -53,13 +50,15 @@ quiet() {
 common=(-project Capsulets.xcodeproj -scheme Tests -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData)
 
 mkdir -p build
+summary "### 所要時間（スイート: ${suites[*]}）"
 t=$SECONDS
 xcodebuild build-for-testing "${common[@]}" -resultBundlePath build/build.xcresult 2>&1 | quiet
 summary "- ビルド: $((SECONDS - t)) 秒"
 
+# シミュレータはビルドのあとで起動する（ビルドと同時に起動すると、xcodebuild の開始が何分も待たされた）
 t=$SECONDS
 xcrun simctl bootstatus "$UDID" -b >/dev/null
-summary "- シミュレータの起動を待った時間: $((SECONDS - t)) 秒（起動の開始から $((SECONDS - start)) 秒）"
+summary "- シミュレータの起動: $((SECONDS - t)) 秒"
 
 failed=()
 for suite in "${suites[@]}"; do
