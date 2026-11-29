@@ -48,14 +48,18 @@ quiet() {
 
 common=(-project Capsulets.xcodeproj -scheme Tests -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData)
 
+# シミュレータの起動（初回は数分かかる）を、ビルドの間に始めておく
+xcrun simctl boot "$UDID" >/dev/null 2>&1 &
+
 mkdir -p build
 summary "### 所要時間（スイート: ${suites[*]}）"
 t=$SECONDS
 xcodebuild build-for-testing "${common[@]}" -resultBundlePath build/build.xcresult 2>&1 | quiet
 summary "- ビルド: $((SECONDS - t)) 秒"
 
-# シミュレータは test-without-building が起動する。
-# 先に自分で起動しておくと（ビルドと同時でも、ビルドのあとでも）、そのあとの xcodebuild の開始が何分も待たされた
+t=$SECONDS
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+summary "- シミュレータの起動を待った時間: $((SECONDS - t)) 秒"
 only=()
 for suite in "${suites[@]}"; do
   # shellcheck disable=SC2207
