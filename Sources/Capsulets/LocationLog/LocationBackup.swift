@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 import SwiftData
 import SwiftUI
@@ -32,10 +33,40 @@ struct LocationBackup: Codable {
 
     enum BackupError: LocalizedError {
         case notBackup
+        case tooLarge
 
         var errorDescription: String? {
-            "足あとのバックアップとして読めないファイルです。"
+            switch self {
+            case .notBackup: "足あとのバックアップとして読めないファイルです。"
+            case .tooLarge: "ファイルが大きすぎます。"
+            }
         }
+    }
+
+    /// 読み込むファイルの大きさの上限（縮めた状態）
+    static let maxFileSize = 200 * 1024 * 1024
+    /// 伸ばしたあとの大きさの上限。小さなファイルが巨大に伸びるように細工されていても、ここで止める
+    static let maxExpandedSize = 1024 * 1024 * 1024
+
+    /// 値がおかしい記録を除いたものと、除いた件数を返す。
+    /// ファイルは外（クラウドなど）に置かれるので、壊れたり書き換えられたりしていても、
+    /// おかしな値を保存してアプリが落ち続けることがないようにする
+    func sanitized() -> (backup: LocationBackup, dropped: Int) {
+        // 2000 年〜2100 年
+        func isTime(_ seconds: Double) -> Bool { seconds.isFinite && seconds > 946_684_800 && seconds < 4_102_444_800 }
+        func isPlace(_ latitude: Double, _ longitude: Double) -> Bool {
+            latitude.isFinite && longitude.isFinite && (-90...90).contains(latitude) && (-180...180).contains(longitude)
+        }
+        func isAccuracy(_ accuracy: Double) -> Bool { accuracy.isFinite && accuracy > -10 && accuracy < 10_000_000 }
+
+        var result = self
+        result.points = points.filter { isTime($0.t) && isPlace($0.lat, $0.lon) && isAccuracy($0.acc) }
+        result.visits = visits.filter { visit in
+            guard isTime(visit.arrival), isPlace(visit.lat, visit.lon), isAccuracy(visit.acc) else { return false }
+            guard let departure = visit.departure else { return true }
+            return isTime(departure) && departure >= visit.arrival
+        }
+        return (result, points.count - result.points.count + visits.count - result.visits.count)
     }
 
     // MARK: - ファイルの形
@@ -75,8 +106,21 @@ struct LocationBackup: Codable {
     /// このアプリが書き出した gzip（追加のヘッダなし）を伸ばす
     private static func gunzip(_ data: Data) throws -> Data {
         guard data.count > 18, data[data.startIndex + 3] == 0 else { throw BackupError.notBackup }
-        let body = data.dropFirst(10).dropLast(8)
-        return try (Data(body) as NSData).decompressed(using: .zlib) as Data
+        let body = Data(data.dropFirst(10).dropLast(8))
+        // 少しずつ伸ばして、上限を超えたらやめる
+        var offset = 0
+        let filter = try InputFilter(.decompress, using: .zlib) { (length: Int) -> Data? in
+            guard offset < body.count else { return nil }
+            let end = min(offset + length, body.count)
+            defer { offset = end }
+            return body.subdata(in: offset..<end)
+        }
+        var result = Data()
+        while let chunk = try filter.readData(ofLength: 1024 * 1024), !chunk.isEmpty {
+            result.append(chunk)
+            guard result.count <= maxExpandedSize else { throw BackupError.tooLarge }
+        }
+        return result
     }
 }
 

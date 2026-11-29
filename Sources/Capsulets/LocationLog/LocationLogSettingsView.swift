@@ -53,6 +53,7 @@ struct LocationLogSettingsView: View {
                 Section("記録") {
                     LabeledContent("記録した点", value: "\(pointCount)件")
                     LabeledContent("滞在", value: "\(visitCount)件")
+                    LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
                     if let oldestDate {
                         LabeledContent("いちばん古い記録", value: LocationQueries.dateText(oldestDate))
                     }
@@ -168,9 +169,13 @@ struct LocationLogSettingsView: View {
                     url.stopAccessingSecurityScopedResource()
                 }
             }
-            let backup = try LocationBackup(fileData: Data(contentsOf: url))
+            // 大きすぎるファイルは、読む前に断る（メモリを使い切って落ちないように）
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= LocationBackup.maxFileSize else { throw LocationBackup.BackupError.tooLarge }
+            let (backup, dropped) = try LocationBackup(fileData: Data(contentsOf: url)).sanitized()
             let added = LocationStore.shared.merge(backup)
             backupMessage = "読み込みました（点 \(added.points)件、滞在 \(added.visits)件を追加）。"
+                + (dropped > 0 ? "値がおかしい記録 \(dropped)件は読み込みませんでした。" : "")
             reloadCounts()
         } catch {
             backupMessage = "読み込めませんでした: \(error.localizedDescription)"
@@ -204,7 +209,7 @@ struct LocationPointListView: View {
         List(points) { point in
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocationQueries.preciseText(point.timestamp))
-                Text("誤差 約\(Int(point.accuracy)) m・\(point.recordedInBackground ? "アプリを閉じている間に記録" : "アプリを開いている間に記録")")
+                Text("誤差 約\(LocationQueries.safeInt(point.accuracy)) m・\(point.recordedInBackground ? "アプリを閉じている間に記録" : "アプリを開いている間に記録")")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

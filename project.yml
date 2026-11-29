@@ -10,10 +10,10 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
 packages:
-  # かな漢字変換エンジン（辞書つき）。1.0 までは minor で破壊的変更がありうるので minor を固定する
+  # かな漢字変換エンジン（辞書つき）。キーボードに入るコードなので、勝手に新しい版に変わらないよう版を固定する
   AzooKeyKanaKanjiConverter:
     url: https://github.com/azooKey/AzooKeyKanaKanjiConverter
-    minorVersion: 0.11.2
+    exactVersion: 0.11.2
 targets:
   Capsulets:
     type: application

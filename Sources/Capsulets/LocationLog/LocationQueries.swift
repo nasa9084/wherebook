@@ -221,7 +221,7 @@ enum LocationQueries {
     // MARK: - 表示用の文字
 
     static func durationText(from start: Date, to end: Date) -> String {
-        let minutes = max(0, Int(end.timeIntervalSince(start) / 60))
+        let minutes = safeInt(end.timeIntervalSince(start) / 60)
         if minutes < 60 {
             return "\(minutes)分"
         }
@@ -229,7 +229,13 @@ enum LocationQueries {
     }
 
     static func distanceText(_ meters: CLLocationDistance) -> String {
-        meters < 1000 ? "\(Int(meters / 10) * 10) m" : String(format: "%.1f km", meters / 1000)
+        meters < 1000 ? "\(safeInt(meters / 10) * 10) m" : String(format: "%.1f km", meters / 1000)
+    }
+
+    /// 0 以上の整数にする。大きすぎる数や数でない値（壊れた記録）を Int にすると落ちるので、範囲に収めてから変える
+    static func safeInt(_ value: Double) -> Int {
+        guard value.isFinite else { return 0 }
+        return Int(min(max(value, 0), 1_000_000_000))
     }
 
     private static let timeFormatter: DateFormatter = {

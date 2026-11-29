@@ -67,6 +67,15 @@ final class LocationStore {
 
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
+    /// 記録のファイルがどこにあるか（設定の画面で確かめるためのもの。場所の種類だけを返す）
+    var storeLocationText: String {
+        guard let url = container.configurations.first?.url else { return "不明" }
+        if url.path.contains("/AppGroup/") {
+            return "共有の場所（App Group）"
+        }
+        return url.path == "/dev/null" ? "メモリの中だけ" : "アプリの中"
+    }
+
     /// バックアップ（LocationBackup.swift）から使う
     var modelContext: ModelContext { container.mainContext }
     private var lastPointDate: Date?
