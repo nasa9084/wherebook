@@ -82,10 +82,12 @@ run_group() {
   else
     summary "- ${name}（$*）: **失敗**、$((SECONDS - t)) 秒 （アプリの準備を含む）"
   fi
-  # テストのバンドルごとの件数と時間（テストそのものにかかった時間）
-  awk "/^Test Suite '[A-Za-z]+\\.xctest' (passed|failed)/ { split(\$0, a, \"'\"); name = a[2] }
-       /^[[:space:]]+Executed [0-9]+ tests?, with/ && name != \"\" { sub(/^[[:space:]]+/, \"\"); print \"  - \" name \": \" \$0; name = \"\" }" \
-    "build/$name.log" | while read -r line; do summary "  $line"; done
+  # テストのバンドルごとの件数と時間（テストそのものにかかった時間）。
+  # アプリのログと同じ行に混ざって出ることがあるので、行の途中からも探す
+  grep -oE "Test Suite '[A-Za-z]+\.xctest' (passed|failed)|Executed [0-9]+ tests?, with [^)]*\) in [0-9.]+ \([0-9.]+\) seconds" \
+    "build/$name.log" \
+    | awk -F"'" '/^Test Suite/ { bundle = $2; next } bundle != "" { print "  - " bundle ": " $0; bundle = "" }' \
+    | while read -r line; do summary "  $line"; done
   return "$result"
 }
 
