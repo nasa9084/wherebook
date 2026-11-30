@@ -76,7 +76,7 @@ run_group() {
   local retry=()
   # UI テストは、シミュレータがまれにアプリを起動できない（does not have a process ID）ことがあるので、
   # 失敗したテストだけもう 1 回動かす。本当の失敗は 2 回とも失敗するので、見逃さない
-  if [ "$name" = ui-tests ]; then retry=(-retry-tests-on-failure -test-iterations 2); fi
+  if [ "${name#ui-}" != "$name" ]; then retry=(-retry-tests-on-failure -test-iterations 2); fi
   xcodebuild test-without-building "${common[@]}" "${only[@]}" ${retry[@]+"${retry[@]}"} \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
@@ -102,5 +102,11 @@ for suite in "${suites[@]}"; do
 done
 status=0
 if [ ${#unit[@]} -gt 0 ]; then run_group unit-tests "${unit[@]}" || status=1; fi
-if [ ${#ui[@]} -gt 0 ]; then run_group ui-tests "${ui[@]}" || status=1; fi
+# UI テストはスイートごとに別の xcodebuild で動かす（1 つのスイートでシミュレータの調子が悪くなっても、次に持ち越さない）
+for suite in ${ui[@]+"${ui[@]}"}; do
+  # 前のスイートのアプリを終わらせておく
+  xcrun simctl terminate "$UDID" com.nasa9084.capsulets.KeyboardTestHost >/dev/null 2>&1 || true
+  xcrun simctl terminate "$UDID" com.nasa9084.capsulets.AppTestHost >/dev/null 2>&1 || true
+  run_group "ui-$suite" "$suite" || status=1
+done
 exit $status
