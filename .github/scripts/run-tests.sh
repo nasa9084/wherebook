@@ -78,9 +78,9 @@ run_group() {
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
     -resultBundlePath "build/$name.xcresult" 2>&1 | quiet | tee "build/$name.log" || result=$?
   if [ "$result" -eq 0 ]; then
-    summary "- $name（$*）: 成功、$((SECONDS - t)) 秒（アプリの準備を含む）"
+    summary "- ${name}（$*）: 成功、$((SECONDS - t)) 秒 （アプリの準備を含む）"
   else
-    summary "- $name（$*）: **失敗**、$((SECONDS - t)) 秒（アプリの準備を含む）"
+    summary "- ${name}（$*）: **失敗**、$((SECONDS - t)) 秒 （アプリの準備を含む）"
   fi
   # テストのバンドルごとの件数と時間（テストそのものにかかった時間）
   awk "/^Test Suite '[A-Za-z]+\\.xctest' (passed|failed)/ { split(\$0, a, \"'\"); name = a[2] }

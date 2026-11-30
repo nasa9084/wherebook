@@ -4,14 +4,14 @@ name: Test
 # - PR と main への push: ユニットテストと、UI テストのうち少数（smoke）。待つのはこれだけ
 #   リポジトリの変数 UI_TESTS_ON_PUSH を false にすると、smoke も止まる
 #   （Settings → Secrets and variables → Actions → Variables）
-# - 毎晩 2:00（日本時間）: すべてのテスト。失敗すると、この workflow の実行が失敗として残る
+# - 毎晩 2:23（日本時間）: すべてのテスト。失敗すると、この workflow の実行が失敗として残る
 # - 手動（Actions → Test → Run workflow）: 動かすスイートを選べる
 on:
   push:
     branches: [main]
   pull_request:
   schedule:
-    # cron は UTC。17:00 UTC = 2:00 JST
+    # cron は UTC。17:23 UTC = 2:23 JST（ちょうどの時刻は混むので少しずらす）
     - cron: "23 17 * * *"
   workflow_dispatch:
     inputs:
