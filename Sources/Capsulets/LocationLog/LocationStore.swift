@@ -40,7 +40,9 @@ final class StayVisit {
     var latitude: Double
     var longitude: Double
     var accuracy: Double
-    /// 住所から付けた場所の名前（表示するときに調べて覚えておく）
+    /// 以前の版が住所から付けていた場所の名前。もう書きも表示もしない。
+    /// 保存の形（スキーマ）を変えると保存先の移し替えがもう一段増えるので、項目だけ残している。
+    /// 前の版で付いた値は消さずにそのまま置いておく
     var placeName: String?
 
     init(arrival: Date, departure: Date?, latitude: Double, longitude: Double, accuracy: Double) {
@@ -60,7 +62,7 @@ final class StayVisit {
     }
 }
 
-/// 位置の記録の保存先（端末の中だけに置く）
+/// 位置の記録の保存先（端末の中の、このアプリだけが読める場所に置く）
 @MainActor
 final class LocationStore {
     static let shared = LocationStore()
@@ -69,26 +71,33 @@ final class LocationStore {
     private var context: ModelContext { container.mainContext }
     /// 記録のファイルがどこにあるか（設定の画面で確かめるためのもの。場所の種類だけを返す）
     var storeLocationText: String {
-        guard let url = container.configurations.first?.url else { return "不明" }
-        if url.path.contains("/AppGroup/") {
+        guard let configuration = container.configurations.first else { return "不明" }
+        if configuration.isStoredInMemoryOnly || configuration.url.path == "/dev/null" {
+            return "メモリの中だけ"
+        }
+        let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)
+        if configuration.url.path.contains("/AppGroup/")
+            || groupURL.map({ LocationStoreMigration.isInside(configuration.url, directory: $0) }) == true {
             return "共有の場所（App Group）"
         }
-        return url.path == "/dev/null" ? "メモリの中だけ" : "アプリの中"
+        return "アプリの中"
     }
+
+    /// 保存先の移動が済んでいないときなどの説明（設定の画面に出す）。問題がなければ nil
+    var migrationStatusText: String? { migrationStatus?.text }
+    private let migrationStatus: LocationStoreMigration.Status?
 
     /// バックアップ（LocationBackup.swift）から使う
     var modelContext: ModelContext { container.mainContext }
     private var lastPointDate: Date?
 
     private init() {
-        do {
-            container = try ModelContainer(for: LocationPoint.self, StayVisit.self)
-        } catch {
-            // 保存先を開けないときも、アプリ全体は落とさない（この起動の間だけメモリに置く）
-            let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-            // swiftlint:disable:next force_try
-            container = try! ModelContainer(for: LocationPoint.self, StayVisit.self, configurations: configuration)
-        }
+        // 保存先を App Group からアプリの中へ移してから開く（LocationStoreMigration.swift）。
+        // ほかのどこよりも先にここで開くので、移している間に記録を書き込むものはない。
+        // 保存先を開けないときも、アプリ全体は落とさない（この起動の間だけメモリに置く）
+        let opened = LocationStoreMigration.openContainer()
+        container = opened.container
+        migrationStatus = opened.status
         closeStaleVisits()
     }
 
@@ -149,10 +158,6 @@ final class LocationStore {
                 accuracy: visit.horizontalAccuracy
             ))
         }
-        try? context.save()
-    }
-
-    func save() {
         try? context.save()
     }
 
