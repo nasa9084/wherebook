@@ -52,41 +52,41 @@ final class LocationBackupTests: LocationStoreTestCase {
     }
 
     func testExportFromStoreThenImportGivesSameRecords() throws {
-        _ = store.merge(backup())
+        _ = try store.merge(backup())
         let exported = try store.makeBackup().fileData()
         store.deleteAll()
         XCTAssertEqual(store.pointCount, 0)
         let read = try LocationBackup(fileData: exported).sanitized()
         XCTAssertEqual(read.dropped, 0)
-        let added = store.merge(read.backup)
+        let added = try store.merge(read.backup)
         XCTAssertEqual(added.points, 2)
         XCTAssertEqual(added.visits, 2)
-        XCTAssertEqual(summary(store.makeBackup()), summary(backup()))
+        XCTAssertEqual(summary(try store.makeBackup()), summary(backup()))
     }
 
     func testImportingTwiceAddsNothing() throws {
         let data = try backup().fileData()
-        let first = store.merge(try LocationBackup(fileData: data).sanitized().backup)
+        let first = try store.merge(try LocationBackup(fileData: data).sanitized().backup)
         XCTAssertEqual(first.points, 2)
         XCTAssertEqual(first.visits, 2)
-        let second = store.merge(try LocationBackup(fileData: data).sanitized().backup)
+        let second = try store.merge(try LocationBackup(fileData: data).sanitized().backup)
         XCTAssertEqual(second.points, 0)
         XCTAssertEqual(second.visits, 0)
         XCTAssertEqual(store.pointCount, 2)
         XCTAssertEqual(store.visitCount, 2)
     }
 
-    func testMergeKeepsExistingRecordsAndAddsOnlyNewOnes() {
-        _ = store.merge(LocationBackup(exportedAt: time(0), points: [samplePoints()[0]], visits: []))
-        let added = store.merge(backup())
+    func testMergeKeepsExistingRecordsAndAddsOnlyNewOnes() throws {
+        _ = try store.merge(LocationBackup(exportedAt: time(0), points: [samplePoints()[0]], visits: []))
+        let added = try store.merge(backup())
         XCTAssertEqual(added.points, 1)
         XCTAssertEqual(store.pointCount, 2)
     }
 
     /// バックアップの中で同じ時刻が重なっていても、1 件だけ入れる
-    func testDuplicatesInsideBackupAreAddedOnce() {
+    func testDuplicatesInsideBackupAreAddedOnce() throws {
         let points = samplePoints() + samplePoints()
-        let added = store.merge(LocationBackup(exportedAt: time(0), points: points, visits: []))
+        let added = try store.merge(LocationBackup(exportedAt: time(0), points: points, visits: []))
         XCTAssertEqual(added.points, 2)
     }
 
@@ -135,7 +135,7 @@ final class LocationBackupTests: LocationStoreTestCase {
 
     // MARK: - おかしな値の記録
 
-    func testSanitizeDropsBrokenRecordsAndCountsThem() {
+    func testSanitizeDropsBrokenRecordsAndCountsThem() throws {
         let good = samplePoints()[0]
         var points = [good]
         for broken in [
@@ -165,7 +165,7 @@ final class LocationBackupTests: LocationStoreTestCase {
         XCTAssertEqual(clean.visits.count, 2)
         XCTAssertEqual(dropped, 9 + 4)
         // 残ったものは、そのまま保存しても落ちない
-        _ = store.merge(clean)
+        _ = try store.merge(clean)
         XCTAssertEqual(store.pointCount, 1)
         XCTAssertEqual(store.visitCount, 2)
     }
@@ -184,7 +184,7 @@ final class LocationBackupTests: LocationStoreTestCase {
         XCTAssertEqual(dropped, 3)
         XCTAssertEqual(clean.points.count, 1)
         XCTAssertEqual(clean.visits.map(\.acc), [7])
-        let added = store.merge(clean)
+        let added = try store.merge(clean)
         XCTAssertEqual(added.points, 1)
         XCTAssertEqual(added.visits, 1)
     }

@@ -50,7 +50,7 @@ class LocationStoreTestCase: XCTestCase {
 /// 続けて同じ場所にいた滞在をまとめる処理は、場所の名前ではなく距離で比べる形に変わる予定なので、まだ確かめない
 final class TimelineQueryTests: LocationStoreTestCase {
     private func timeline() -> TimelineResult {
-        store.save()
+        try? store.modelContext.save()
         return LocationQueries.timeline(from: time(-60), to: time(300))
     }
 
@@ -131,7 +131,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
         addVisit(from: 120, to: 180, north: 5000)
         addPoint(at: 200, north: 10)
         addPoint(at: 210, north: 20)
-        store.save()
+        try? store.modelContext.save()
         let stays = LocationQueries.stays(near: coordinate(north: 0), radius: 200)
         // 新しい順。滞在と、近くの点のまとまり
         XCTAssertEqual(stays.count, 2)
@@ -189,16 +189,16 @@ final class TimelineCoordinateTests: XCTestCase {
     func testRowAtTime() {
         let stay = TimelineRow(
             kind: .stay, start: base, end: base.addingTimeInterval(600),
-            title: "家", detail: "", coordinate: nil
+            title: LocationQueries.stayTitle, detail: "", coordinate: nil
         )
         let open = TimelineRow(
             kind: .stay, start: base.addingTimeInterval(1200), end: nil,
-            title: "会社", detail: "", coordinate: nil
+            title: LocationQueries.stayTitle, detail: "", coordinate: nil
         )
         let result = TimelineResult(rows: [stay, open])
-        XCTAssertEqual(result.row(at: base.addingTimeInterval(300))?.title, "家")
+        XCTAssertEqual(result.row(at: base.addingTimeInterval(300))?.start, base)
         XCTAssertNil(result.row(at: base.addingTimeInterval(900)))
-        XCTAssertEqual(result.row(at: base.addingTimeInterval(99_999))?.title, "会社")
+        XCTAssertEqual(result.row(at: base.addingTimeInterval(99_999))?.start, base.addingTimeInterval(1200))
     }
 }
 
@@ -307,7 +307,7 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
         addPoint(at: 0, north: 0)
         addPoint(at: 100, north: 0)
         addVisit(from: 10, to: 20)
-        store.save()
+        try? store.modelContext.save()
         store.delete(before: time(50))
         XCTAssertEqual(store.pointCount, 1)
         XCTAssertEqual(store.visitCount, 0)
