@@ -111,10 +111,8 @@ final class LocationBackupTests: LocationStoreTestCase {
         assertNotBackup(data.prefix(12), "ヘッダだけ")
         // 読めないことは伝わる（落ちない）が、notBackup ではなく Compression の invalidData がそのまま出る。
         // 画面には「読めませんでした: <iOS の英語のエラー文>」と出る
-        XCTExpectFailure("途中で切れた gzip は notBackup ではなく invalidData になる（製品の挙動。直すかは別に判断）") {
-            assertNotBackup(data.prefix(data.count / 2), "途中まで")
-            assertNotBackup(data.dropLast(8), "最後の 8 バイトなし")
-        }
+        assertNotBackup(data.prefix(data.count / 2), "途中まで")
+        assertNotBackup(data.dropLast(8), "最後の 8 バイトなし")
     }
 
     func testGzipWithBrokenBodyIsNotBackup() throws {
@@ -122,9 +120,7 @@ final class LocationBackupTests: LocationStoreTestCase {
         for index in 10..<min(30, data.count - 8) {
             data[index] = 0xff
         }
-        XCTExpectFailure("中身の壊れた gzip は notBackup ではなく invalidData になる（製品の挙動。直すかは別に判断）") {
-            assertNotBackup(data, "中身を壊した gzip")
-        }
+        assertNotBackup(data, "中身を壊した gzip")
     }
 
     func testGzipWithExtraHeaderIsNotBackup() throws {

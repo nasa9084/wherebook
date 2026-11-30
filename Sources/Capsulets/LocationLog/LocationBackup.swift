@@ -117,9 +117,16 @@ struct LocationBackup: Codable {
             return body.subdata(in: offset..<end)
         }
         var result = Data()
-        while let chunk = try filter.readData(ofLength: 1024 * 1024), !chunk.isEmpty {
-            result.append(chunk)
-            guard result.count <= maxExpandedSize else { throw BackupError.tooLarge }
+        do {
+            while let chunk = try filter.readData(ofLength: 1024 * 1024), !chunk.isEmpty {
+                result.append(chunk)
+                guard result.count <= maxExpandedSize else { throw BackupError.tooLarge }
+            }
+        } catch let error as BackupError {
+            throw error
+        } catch {
+            // 壊れている・途中で切れている。iOS の英語のエラー文ではなく、このアプリの言葉で伝える
+            throw BackupError.notBackup
         }
         return result
     }
