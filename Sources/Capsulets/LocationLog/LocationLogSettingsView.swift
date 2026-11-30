@@ -54,6 +54,11 @@ struct LocationLogSettingsView: View {
                     LabeledContent("記録した点", value: "\(pointCount)件")
                     LabeledContent("滞在", value: "\(visitCount)件")
                     LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
+                    if let status = LocationStore.shared.migrationStatusText {
+                        Text(status)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     if let oldestDate {
                         LabeledContent("いちばん古い記録", value: LocationQueries.dateText(oldestDate))
                     }
@@ -173,7 +178,7 @@ struct LocationLogSettingsView: View {
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size <= LocationBackup.maxFileSize else { throw LocationBackup.BackupError.tooLarge }
             let (backup, dropped) = try LocationBackup(fileData: Data(contentsOf: url)).sanitized()
-            let added = LocationStore.shared.merge(backup)
+            let added = try LocationStore.shared.merge(backup)
             backupMessage = "読み込みました（点 \(added.points)件、滞在 \(added.visits)件を追加）。"
                 + (dropped > 0 ? "値がおかしい記録 \(dropped)件は読み込みませんでした。" : "")
             reloadCounts()

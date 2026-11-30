@@ -98,9 +98,8 @@ enum LocationQueries {
             if let departure, departure < visit.arrival { continue }
             if let departure, departure <= cursor, visit.arrival < cursor { continue }
             // 同じ場所での滞在が少しの間を置いて続いたら、1 つにまとめる
-            if let last = result.rows.last, last.kind == .stay, let lastEnd = last.end,
-               last.title == (visit.placeName ?? "滞在"),
-               visit.arrival.timeIntervalSince(lastEnd) < 10 * 60 {
+            if let last = result.rows.last, let lastEnd = last.end,
+               shouldMergeStay(last, arrival: visit.arrival, coordinate: visit.coordinate) {
                 let newEnd = departure.map { max($0, lastEnd) }
                 result.rows[result.rows.count - 1] = TimelineRow(
                     kind: .stay,
@@ -120,7 +119,7 @@ enum LocationQueries {
                 kind: .stay,
                 start: visit.arrival,
                 end: departure,
-                title: visit.placeName ?? "滞在",
+                title: stayTitle,
                 detail: departure.map { durationText(from: visit.arrival, to: $0) } ?? "滞在中",
                 coordinate: visit.coordinate
             ))
@@ -130,6 +129,26 @@ enum LocationQueries {
             result.rows.append(move)
         }
         return result
+    }
+
+    /// 滞在の行の見出し。場所の名前は付けない（どこにいたかは地図で分かる）
+    nonisolated static let stayTitle = "滞在"
+
+    /// 同じ場所とみなす距離（m）。moveRow が 100 m 未満の動きを誤差の揺れとして出さないのと合わせる
+    nonisolated static let samePlaceRadius: CLLocationDistance = 100
+
+    /// 2 つの滞在が同じ場所か
+    nonisolated static func isSamePlace(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Bool {
+        CLLocation(latitude: a.latitude, longitude: a.longitude)
+            .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude)) <= samePlaceRadius
+    }
+
+    /// 直前の行が同じ場所での滞在で、終わってから 10 分たたないうちに次の滞在が始まったら、1 つにまとめる
+    nonisolated static func shouldMergeStay(
+        _ last: TimelineRow, arrival: Date, coordinate: CLLocationCoordinate2D
+    ) -> Bool {
+        guard last.kind == .stay, let lastEnd = last.end, let lastCoordinate = last.coordinate else { return false }
+        return isSamePlace(lastCoordinate, coordinate) && arrival.timeIntervalSince(lastEnd) < 10 * 60
     }
 
     private static func moveRow(_ points: [LocationPoint], from start: Date, to end: Date) -> TimelineRow? {
@@ -150,30 +169,6 @@ enum LocationQueries {
             detail: "約\(distanceText(distance))・\(durationText(from: first.timestamp, to: last.timestamp))",
             coordinate: nil
         )
-    }
-
-    /// 名前がまだない滞在の住所を調べて、覚えておく（1 回に調べる数は絞る）
-    static func resolvePlaceNames(from start: Date, to end: Date, limit: Int = 8) async -> Bool {
-        let store = LocationStore.shared
-        let unnamed = store.visits(from: start, to: end).filter { $0.placeName == nil }.prefix(limit)
-        guard !unnamed.isEmpty else { return false }
-        let geocoder = CLGeocoder()
-        var didResolve = false
-        for visit in unnamed {
-            guard let placemark = try? await geocoder.reverseGeocodeLocation(visit.location).first else { continue }
-            let parts = [placemark.locality, placemark.subLocality, placemark.thoroughfare].compactMap { $0 }
-            let address = parts.joined()
-            if let name = placemark.name, !name.isEmpty, name != address, !address.contains(name) {
-                visit.placeName = address.isEmpty ? name : "\(name)（\(address)）"
-            } else if !address.isEmpty {
-                visit.placeName = address
-            } else {
-                continue
-            }
-            didResolve = true
-        }
-        store.save()
-        return didResolve
     }
 
     // MARK: - 場所から

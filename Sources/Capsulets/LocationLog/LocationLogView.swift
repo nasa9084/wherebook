@@ -161,7 +161,11 @@ struct TimelineSearchView: View {
                         }
                         ForEach(result.rows) { row in
                             if let coordinate = row.coordinate {
-                                Marker(row.title, coordinate: coordinate)
+                                // 印には、いつからいつまでいたかを出す
+                                Marker(
+                                    LocationQueries.rangeText(from: row.start, to: row.end, showsDate: spansMultipleDays),
+                                    coordinate: coordinate
+                                )
                             }
                         }
                         UserAnnotation()
@@ -262,7 +266,7 @@ struct TimelineSearchView: View {
 
     private func scrubTitle(at time: Date) -> String {
         guard let row = result.row(at: time) else { return "" }
-        return row.kind == .stay ? row.title : "移動中"
+        return row.kind == .stay ? "滞在中" : "移動中"
     }
 
     private func setDay(offset: Int) {
@@ -273,16 +277,9 @@ struct TimelineSearchView: View {
     }
 
     private func reload() {
-        let (start, end) = (start, end)
         result = LocationQueries.timeline(from: start, to: end)
         scrubTime = nil
         position = .automatic
-        // 滞在した場所の名前は、あとから調べて付ける
-        Task {
-            if await LocationQueries.resolvePlaceNames(from: start, to: end), start == self.start, end == self.end {
-                result = LocationQueries.timeline(from: start, to: end)
-            }
-        }
     }
 }
 

@@ -23,6 +23,7 @@ struct LocationBackup: Codable {
         var lat: Double
         var lon: Double
         var acc: Double
+        /// 以前の版が付けていた場所の名前。前に書き出したファイルを読めるよう残しているが、もう書き出さず、読み込みもしない
         var name: String?
     }
 
@@ -145,9 +146,26 @@ struct LocationBackupDocument: FileDocument {
 
 extension LocationStore {
     /// すべての記録をバックアップの形にする
-    func makeBackup() -> LocationBackup {
-        let points = (try? modelContext.fetch(FetchDescriptor<LocationPoint>(sortBy: [SortDescriptor(\.timestamp)]))) ?? []
-        let visits = (try? modelContext.fetch(FetchDescriptor<StayVisit>(sortBy: [SortDescriptor(\.arrival)]))) ?? []
+    func makeBackup() throws -> LocationBackup {
+        try LocationBackup.make(from: modelContext)
+    }
+
+    /// バックアップの中身を、いまの記録に足す。すでにある点・滞在（時刻が同じもの）は足さない。
+    /// 足した件数を返す
+    func merge(_ backup: LocationBackup) throws -> (points: Int, visits: Int) {
+        let added = try LocationBackup.insertMissing(backup, into: modelContext)
+        try modelContext.save()
+        return added
+    }
+}
+
+extension LocationBackup {
+    /// 保存先の記録をすべてバックアップの形にする（保存先を移すときにも使う）。
+    /// 読めなかったときは空として扱わず、throw する
+    @MainActor
+    static func make(from context: ModelContext) throws -> LocationBackup {
+        let points = try context.fetch(FetchDescriptor<LocationPoint>(sortBy: [SortDescriptor(\.timestamp)]))
+        let visits = try context.fetch(FetchDescriptor<StayVisit>(sortBy: [SortDescriptor(\.arrival)]))
         return LocationBackup(
             exportedAt: Date(),
             points: points.map {
@@ -156,46 +174,50 @@ extension LocationStore {
                     acc: $0.accuracy, bg: $0.recordedInBackground
                 )
             },
+            // 場所の名前は使わなくなったので書き出さない（name は前に書き出したファイルを読むために残している）
             visits: visits.map {
                 LocationBackup.Visit(
                     arrival: $0.arrival.timeIntervalSince1970, departure: $0.departure?.timeIntervalSince1970,
-                    lat: $0.latitude, lon: $0.longitude, acc: $0.accuracy, name: $0.placeName
+                    lat: $0.latitude, lon: $0.longitude, acc: $0.accuracy, name: nil
                 )
             }
         )
     }
 
-    /// バックアップの中身を、いまの記録に足す。すでにある点・滞在（時刻が同じもの）は足さない。
-    /// 足した件数を返す
-    func merge(_ backup: LocationBackup) -> (points: Int, visits: Int) {
-        // 時刻はミリ秒に丸めて比べる（保存と書き出しでごくわずかにずれることがあるため）
-        func key(_ seconds: Double) -> Int64 { Int64((seconds * 1000).rounded()) }
-
-        let existingPoints = (try? modelContext.fetch(FetchDescriptor<LocationPoint>())) ?? []
-        var pointKeys = Set(existingPoints.map { key($0.timestamp.timeIntervalSince1970) })
+    /// 保存先にない点・滞在（時刻が同じものはあるとみなす）だけを足す。保存はしない。足した件数を返す
+    @MainActor
+    static func insertMissing(_ backup: LocationBackup, into context: ModelContext) throws -> (points: Int, visits: Int) {
+        let existingPoints = try context.fetch(FetchDescriptor<LocationPoint>())
+        var pointKeys = Set(existingPoints.map { timeKey($0.timestamp.timeIntervalSince1970) })
         var addedPoints = 0
-        for point in backup.points where pointKeys.insert(key(point.t)).inserted {
-            modelContext.insert(LocationPoint(
+        for point in backup.points where pointKeys.insert(timeKey(point.t)).inserted {
+            context.insert(LocationPoint(
                 timestamp: Date(timeIntervalSince1970: point.t), latitude: point.lat, longitude: point.lon,
                 accuracy: point.acc, recordedInBackground: point.bg
             ))
             addedPoints += 1
         }
 
-        let existingVisits = (try? modelContext.fetch(FetchDescriptor<StayVisit>())) ?? []
-        var visitKeys = Set(existingVisits.map { key($0.arrival.timeIntervalSince1970) })
+        let existingVisits = try context.fetch(FetchDescriptor<StayVisit>())
+        var visitKeys = Set(existingVisits.map { timeKey($0.arrival.timeIntervalSince1970) })
         var addedVisits = 0
-        for visit in backup.visits where visitKeys.insert(key(visit.arrival)).inserted {
-            let stay = StayVisit(
+        // 前に書き出したファイルに入っている場所の名前（name）は、使わないので読み込まない
+        for visit in backup.visits where visitKeys.insert(timeKey(visit.arrival)).inserted {
+            context.insert(StayVisit(
                 arrival: Date(timeIntervalSince1970: visit.arrival),
                 departure: visit.departure.map { Date(timeIntervalSince1970: $0) },
                 latitude: visit.lat, longitude: visit.lon, accuracy: visit.acc
-            )
-            stay.placeName = visit.name
-            modelContext.insert(stay)
+            ))
             addedVisits += 1
         }
-        try? modelContext.save()
         return (addedPoints, addedVisits)
+    }
+
+    /// 時刻はミリ秒に丸めて比べる（保存と書き出しでごくわずかにずれることがあるため）
+    /// 数でない値や大きすぎる値（壊れた記録）を Int64 にすると落ちるので、範囲に収めてから変える
+    static func timeKey(_ seconds: Double) -> Int64 {
+        let milliseconds = (seconds * 1000).rounded()
+        guard milliseconds.isFinite else { return 0 }
+        return Int64(min(max(milliseconds, -9e15), 9e15))
     }
 }
