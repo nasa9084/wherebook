@@ -19,8 +19,8 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 
 | いつ | スイート | かかる時間（実測） |
 | --- | --- | --- |
-| PR と main への push | `unit smoke` | 約 12〜17 分 |
-| 毎晩 2:23（日本時間） | `all` | 約 30〜40 分 |
+| PR と main への push | `unit smoke` | 約 11〜18 分 |
+| 毎晩 2:23（日本時間） | `all` | 約 25〜45 分 |
 | 手動 | 選んだもの | — |
 
 内訳（実測のおおよそ）
@@ -33,7 +33,7 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 | 最初のテストが始まるまで（アプリの入れ込みなど） | 約 1〜5 分 |
 | `unit`（約 170 件） | テストそのものは約 30 秒 |
 | `smoke`（UI 8 件） | 約 2〜4 分 |
-| `keyboard-ui`（48 件） | 約 15〜20 分 |
+| `keyboard-ui`（48 件） | 約 14〜25 分 |
 | `app-ui`（13 件） | 約 5〜7 分 |
 
 - 時間は Actions の実行の Summary（Run の所要時間）にも出る
