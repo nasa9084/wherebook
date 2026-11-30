@@ -61,20 +61,40 @@ t=$SECONDS
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 summary "- シミュレータの起動: $((SECONDS - t)) 秒"
-only=()
+# ユニットテストと UI テストは別々の xcodebuild で動かす。続けて 1 回で動かすと、ユニットテストを載せていた
+# テスト用アプリがまだ終わりきっていないうちに UI テストが同じアプリを起動しようとして、最初の起動に失敗することがあった
+run_group() {
+  local name="$1"
+  shift
+  local only=()
+  for suite in "$@"; do
+    # shellcheck disable=SC2207
+    only+=($(only_testing "$suite"))
+  done
+  local t=$SECONDS
+  local result=0
+  xcodebuild test-without-building "${common[@]}" "${only[@]}" \
+    -parallel-testing-enabled NO \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+    -resultBundlePath "build/$name.xcresult" 2>&1 | quiet | tee "build/$name.log" || result=$?
+  if [ "$result" -eq 0 ]; then
+    summary "- $name（$*）: 成功、$((SECONDS - t)) 秒（アプリの準備を含む）"
+  else
+    summary "- $name（$*）: **失敗**、$((SECONDS - t)) 秒（アプリの準備を含む）"
+  fi
+  # テストのバンドルごとの件数と時間（テストそのものにかかった時間）
+  awk "/^Test Suite '[A-Za-z]+\\.xctest' (passed|failed)/ { split(\$0, a, \"'\"); name = a[2] }
+       /^[[:space:]]+Executed [0-9]+ tests?, with/ && name != \"\" { sub(/^[[:space:]]+/, \"\"); print \"  - \" name \": \" \$0; name = \"\" }" \
+    "build/$name.log" | while read -r line; do summary "  $line"; done
+  return "$result"
+}
+
+unit=()
+ui=()
 for suite in "${suites[@]}"; do
-  # shellcheck disable=SC2207
-  only+=($(only_testing "$suite"))
+  if [ "$suite" = unit ]; then unit+=("$suite"); else ui+=("$suite"); fi
 done
-t=$SECONDS
 status=0
-xcodebuild test-without-building "${common[@]}" "${only[@]}" \
-  -parallel-testing-enabled NO \
-  -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
-  -resultBundlePath build/tests.xcresult 2>&1 | quiet | tee build/test.log || status=$?
-summary "- テスト（シミュレータの起動とアプリの準備を含む）: $((SECONDS - t)) 秒"
-# テストのバンドルごとの件数と時間（テストそのものにかかった時間）
-awk "/^Test Suite '[A-Za-z]+\\.xctest' (passed|failed)/ { split(\$0, a, \"'\"); name = a[2] }
-     /^[[:space:]]+Executed [0-9]+ tests?, with/ && name != \"\" { sub(/^[[:space:]]+/, \"\"); print \"  - \" name \": \" \$0; name = \"\" }" \
-  build/test.log | while read -r line; do summary "$line"; done
+if [ ${#unit[@]} -gt 0 ]; then run_group unit-tests "${unit[@]}" || status=1; fi
+if [ ${#ui[@]} -gt 0 ]; then run_group ui-tests "${ui[@]}" || status=1; fi
 exit $status
