@@ -45,6 +45,7 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
   - `smoke`: UI テストのうち `KeyboardSmokeUITests` と `AppSmokeUITests`（ふだんの入力の基本だけ）
   - `keyboard-ui` / `app-ui`: それぞれの UI テストすべて。`ui` は両方、`all` は `unit` と `ui`
 - ユニットテストと UI テストは、別々の `xcodebuild test-without-building` で動かす（ビルドは 1 回だけ）
+- UI テストは、失敗したものだけもう 1 回動かす（シミュレータがまれにアプリを起動できないため）。2 回とも失敗したら失敗になる。もう 1 回で通ったテストはログの `Test Case ... failed` で分かる
 - 毎晩の実行が失敗すると、Actions に失敗した実行として残る
 - リポジトリの変数 `UI_TESTS_ON_PUSH` を `false` にすると、PR と push では `smoke` も止まり `unit` だけになる
 - 失敗したときは、実行の Artifacts の `test-results` に `.xcresult` が入っている

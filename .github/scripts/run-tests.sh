@@ -73,7 +73,11 @@ run_group() {
   done
   local t=$SECONDS
   local result=0
-  xcodebuild test-without-building "${common[@]}" "${only[@]}" \
+  local retry=()
+  # UI テストは、シミュレータがまれにアプリを起動できない（does not have a process ID）ことがあるので、
+  # 失敗したテストだけもう 1 回動かす。本当の失敗は 2 回とも失敗するので、見逃さない
+  if [ "$name" = ui-tests ]; then retry=(-retry-tests-on-failure -test-iterations 2); fi
+  xcodebuild test-without-building "${common[@]}" "${only[@]}" "${retry[@]}" \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
     -resultBundlePath "build/$name.xcresult" 2>&1 | quiet | tee "build/$name.log" || result=$?
