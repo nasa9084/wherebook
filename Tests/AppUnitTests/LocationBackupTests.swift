@@ -13,8 +13,8 @@ final class LocationBackupTests: LocationStoreTestCase {
     private func sampleVisits() -> [LocationBackup.Visit] {
         [
             .init(arrival: time(20).timeIntervalSince1970, departure: time(80).timeIntervalSince1970,
-                  lat: 43.08, lon: 141.37, acc: 30, name: "家"),
-            .init(arrival: time(100).timeIntervalSince1970, departure: nil, lat: 43.09, lon: 141.38, acc: 40, name: nil),
+                  lat: 43.08, lon: 141.37, acc: 30),
+            .init(arrival: time(100).timeIntervalSince1970, departure: nil, lat: 43.09, lon: 141.38, acc: 40),
         ]
     }
 
@@ -26,7 +26,7 @@ final class LocationBackupTests: LocationStoreTestCase {
     private func summary(_ backup: LocationBackup) -> [String] {
         func ms(_ seconds: Double?) -> String { seconds.map { String(Int64(($0 * 1000).rounded())) } ?? "-" }
         return backup.points.map { "P \(ms($0.t)) \($0.lat) \($0.lon) \($0.acc) \($0.bg)" }
-            + backup.visits.map { "V \(ms($0.arrival)) \(ms($0.departure)) \($0.lat) \($0.lon) \($0.acc) \($0.name ?? "-")" }
+            + backup.visits.map { "V \(ms($0.arrival)) \(ms($0.departure)) \($0.lat) \($0.lon) \($0.acc)" }
     }
 
     func testFileIsGzipAndRoundTrips() throws {
@@ -155,10 +155,10 @@ final class LocationBackupTests: LocationStoreTestCase {
         let visits = [
             goodVisit,
             sampleVisits()[1],
-            LocationBackup.Visit(arrival: goodVisit.arrival, departure: 1e300, lat: 43, lon: 141, acc: 5, name: nil),
-            LocationBackup.Visit(arrival: goodVisit.arrival, departure: goodVisit.arrival - 60, lat: 43, lon: 141, acc: 5, name: nil),
-            LocationBackup.Visit(arrival: .infinity, departure: nil, lat: 43, lon: 141, acc: 5, name: nil),
-            LocationBackup.Visit(arrival: goodVisit.arrival, departure: nil, lat: -.infinity, lon: 141, acc: 5, name: nil),
+            LocationBackup.Visit(arrival: goodVisit.arrival, departure: 1e300, lat: 43, lon: 141, acc: 5),
+            LocationBackup.Visit(arrival: goodVisit.arrival, departure: goodVisit.arrival - 60, lat: 43, lon: 141, acc: 5),
+            LocationBackup.Visit(arrival: .infinity, departure: nil, lat: 43, lon: 141, acc: 5),
+            LocationBackup.Visit(arrival: goodVisit.arrival, departure: nil, lat: -.infinity, lon: 141, acc: 5),
         ]
         let (clean, dropped) = LocationBackup(exportedAt: time(0), points: points, visits: visits).sanitized()
         XCTAssertEqual(clean.points.count, 1)
@@ -178,12 +178,12 @@ final class LocationBackupTests: LocationStoreTestCase {
                    {"t":1e300,"lat":43,"lon":141,"acc":5,"bg":false},
                    {"t":1768003300,"lat":1e300,"lon":141,"acc":5,"bg":false}],
          "visits":[{"arrival":1768003200,"departure":1e300,"lat":43,"lon":141,"acc":5},
-                   {"arrival":1768003200,"lat":43,"lon":141,"acc":5,"name":"家"}]}
+                   {"arrival":1768003300,"lat":43,"lon":141,"acc":7}]}
         """
         let (clean, dropped) = try LocationBackup(fileData: Data(json.utf8)).sanitized()
         XCTAssertEqual(dropped, 3)
         XCTAssertEqual(clean.points.count, 1)
-        XCTAssertEqual(clean.visits.map(\.name), ["家"])
+        XCTAssertEqual(clean.visits.map(\.acc), [7])
         let added = store.merge(clean)
         XCTAssertEqual(added.points, 1)
         XCTAssertEqual(added.visits, 1)
