@@ -95,7 +95,12 @@ final class LocationStore {
         // 保存先を App Group からアプリの中へ移してから開く（LocationStoreMigration.swift）。
         // ほかのどこよりも先にここで開くので、移している間に記録を書き込むものはない。
         // 保存先を開けないときも、アプリ全体は落とさない（この起動の間だけメモリに置く）
+        #if NO_APP_GROUP
+        // 分けたアプリ（足あとだけのアプリ）は App Group を持たず、前の版の記録も無いので、移し替えはしない
+        let opened = LocationStoreMigration.openWithoutMigration()
+        #else
         let opened = LocationStoreMigration.openContainer()
+        #endif
         container = opened.container
         migrationStatus = opened.status
         closeStaleVisits()

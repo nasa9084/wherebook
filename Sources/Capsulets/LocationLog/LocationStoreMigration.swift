@@ -218,6 +218,16 @@ enum LocationStoreMigration {
         }
     }
 
+    /// 移し替えをせずに、アプリだけの場所を開く（App Group を持たない、分けたアプリで使う）。
+    /// App Group が無いと元の保存先を探せず、openContainer() では前の版の場所（useDefault）を開いてしまうので、こちらを使う
+    static func openWithoutMigration() -> Opened {
+        do {
+            return Opened(container: try openNew(), status: nil)
+        } catch {
+            return inMemory(.openFailed(errorCode(error)))
+        }
+    }
+
     private static func container(at url: URL) throws -> ModelContainer {
         try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
     }

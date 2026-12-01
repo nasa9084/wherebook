@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 足あと（位置の記録）。アプリを閉じている間も記録する。文言は Supporting/Info.plist（Capsulets）と同じにしておく -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>いた場所と移動を記録して、あとから調べられるようにします。記録はこの iPhone の中だけに保存します。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>アプリを閉じている間も、いた場所と移動を記録します。記録はこの iPhone の中だけに保存します。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+</dict>
+</plist>
