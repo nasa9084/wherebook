@@ -6,7 +6,8 @@
 #   app-ui      アプリ本体の画面の UI テストすべて
 #   ui          keyboard-ui と app-ui
 #   standalone-ui 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。別のスキーム StandaloneTests でビルドする
-#   all         unit と ui と standalone-ui
+#   extension-e2e 本物のキーボード拡張機能を Capsulets の欄で使う（スキーム ExtensionE2E）。シミュレータの設定でキーボードを有効にしてから動かす
+#   all         unit と ui と standalone-ui と extension-e2e
 # ビルドは最初に 1 回だけ行い（build-for-testing）、選んだスイートをまとめて test-without-building で動かす
 set -euo pipefail
 
@@ -14,8 +15,8 @@ suites=()
 for name in "$@"; do
   case "$name" in
     ui) suites+=(keyboard-ui app-ui) ;;
-    all) suites+=(unit keyboard-ui app-ui standalone-ui) ;;
-    unit | smoke | keyboard-ui | app-ui | standalone-ui) suites+=("$name") ;;
+    all) suites+=(unit keyboard-ui app-ui standalone-ui extension-e2e) ;;
+    unit | smoke | keyboard-ui | app-ui | standalone-ui | extension-e2e) suites+=("$name") ;;
     *) echo "知らないスイート: $name" >&2; exit 2 ;;
   esac
 done
@@ -29,6 +30,7 @@ only_testing() {
     app-ui) echo "-only-testing:AppUITests" ;;
     standalone-ui) echo "-only-testing:CapsuletsLiteUITests -only-testing:LocationLogAppUITests" ;;
     keyboard-app) echo "-only-testing:KeyboardAppUITests" ;;
+    extension-e2e) echo "-only-testing:KeyboardExtensionE2ETests" ;;
   esac
 }
 
@@ -54,9 +56,12 @@ destination=(-project Capsulets.xcodeproj -destination "platform=iOS Simulator,i
 common=(-scheme Tests "${destination[@]}")
 standalone=(-scheme StandaloneTests "${destination[@]}")
 keyboard_app=(-scheme KeyboardAppTests "${destination[@]}")
+extension_e2e=(-scheme ExtensionE2E "${destination[@]}")
 wants_standalone=false
+wants_e2e=false
 for suite in "${suites[@]}"; do
   if [ "$suite" = standalone-ui ]; then wants_standalone=true; fi
+  if [ "$suite" = extension-e2e ]; then wants_e2e=true; fi
 done
 
 mkdir -p build
@@ -72,6 +77,12 @@ if [ "$wants_standalone" = true ]; then
   t=$SECONDS
   xcodebuild build-for-testing "${keyboard_app[@]}" -resultBundlePath build/build-keyboard-app.xcresult 2>&1 | quiet
   summary "- キーボードのアプリのビルド: $((SECONDS - t)) 秒"
+fi
+
+if [ "$wants_e2e" = true ]; then
+  t=$SECONDS
+  xcodebuild build-for-testing "${extension_e2e[@]}" -resultBundlePath build/build-e2e.xcresult 2>&1 | quiet
+  summary "- Capsulets（キーボード拡張機能入り）のビルド: $((SECONDS - t)) 秒"
 fi
 
 # シミュレータはビルドが終わってから起動する。初回の起動はマシンを数分使い切るので、
@@ -99,6 +110,7 @@ run_group() {
   local scheme=("${common[@]}")
   if [ "$name" = ui-standalone-ui ]; then scheme=("${standalone[@]}"); fi
   if [ "$name" = ui-keyboard-app ]; then scheme=("${keyboard_app[@]}"); fi
+  if [ "$name" = ui-extension-e2e ]; then scheme=("${extension_e2e[@]}"); fi
   xcodebuild test-without-building "${scheme[@]}" "${only[@]}" ${retry[@]+"${retry[@]}"} \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
@@ -117,6 +129,31 @@ run_group() {
   return "$result"
 }
 
+# Capsulets を入れて、そのキーボード拡張機能をシミュレータの設定で有効にする（設定アプリを操作しない）。
+# 拡張機能の ID は、ビルドしたものから読む（project.yml で変わっても直さなくてよい）
+enable_extension_keyboard() {
+  local app_path
+  app_path=$(ls -d build/DerivedData/Build/Products/Debug-iphonesimulator/Capsulets.app)
+  local appex
+  appex=$(ls -d "$app_path"/PlugIns/*.appex | head -1)
+  local extension_id
+  extension_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$appex/Info.plist")
+  summary "- キーボード拡張機能: $extension_id"
+  xcrun simctl install "$UDID" "$app_path"
+  # 1 つ目を Capsulets のキーボードにして、欄を選んだときに最初に出るようにする
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboards -array \
+    "$extension_id" "en_US@sw=QWERTY;hw=Automatic" "emoji@sw=Emoji"
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboardsExpanded -bool YES
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardsCurrentAndNext -array \
+    "$extension_id" "en_US@sw=QWERTY;hw=Automatic"
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool YES
+  xcrun simctl spawn "$UDID" defaults read com.apple.Preferences AppleKeyboards || true
+  # 設定を読み直させるため、シミュレータを起動し直す
+  xcrun simctl shutdown "$UDID"
+  xcrun simctl boot "$UDID"
+  xcrun simctl bootstatus "$UDID" -b >/dev/null
+}
+
 unit=()
 ui=()
 for suite in "${suites[@]}"; do
@@ -129,6 +166,9 @@ for suite in ${ui[@]+"${ui[@]}"}; do
   # 前のスイートのアプリを終わらせておく
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.KeyboardTestHost >/dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.AppTestHost >/dev/null 2>&1 || true
+  if [ "$suite" = extension-e2e ]; then
+    enable_extension_keyboard || status=1
+  fi
   run_group "ui-$suite" "$suite" || status=1
   if [ "$suite" = standalone-ui ]; then
     run_group ui-keyboard-app keyboard-app || status=1

@@ -319,6 +319,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.KeyboardAppUITests
         GENERATE_INFOPLIST_FILE: YES
 
+
+  # 本物のキーボード拡張機能を、Capsulets の試し打ちの欄で使うテスト（毎晩・手動のスイート extension-e2e だけ）。
+  # 起動するのは配布するものと同じ Capsulets（拡張機能入り）。キーボードの有効化は run-tests.sh がシミュレータの設定に書く
+  KeyboardExtensionE2ETests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/KeyboardExtensionE2ETests
+    dependencies:
+      - target: Capsulets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.KeyboardExtensionE2ETests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   # 分けたアプリをまとめてビルドする（build.yml で、壊れていないかを確かめるためだけに使う。配布はしない）
   StandaloneApps:
@@ -367,3 +381,13 @@ schemes:
     test:
       targets:
         - KeyboardAppUITests
+
+  # 本物のキーボード拡張機能のテスト
+  ExtensionE2E:
+    build:
+      targets:
+        Capsulets: all
+        KeyboardExtensionE2ETests: [test]
+    test:
+      targets:
+        - KeyboardExtensionE2ETests
