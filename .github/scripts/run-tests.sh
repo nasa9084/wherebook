@@ -31,6 +31,7 @@ only_testing() {
     standalone-ui) echo "-only-testing:CapsuletsLiteUITests -only-testing:LocationLogAppUITests" ;;
     keyboard-app) echo "-only-testing:KeyboardAppUITests" ;;
     extension-e2e) echo "-only-testing:KeyboardExtensionE2ETests" ;;
+    class:*) echo "-only-testing:${1#class:}" ;;
   esac
 }
 
@@ -174,7 +175,23 @@ for suite in ${ui[@]+"${ui[@]}"}; do
   if [ "$suite" = extension-e2e ]; then
     enable_extension_keyboard || status=1
   fi
-  run_group "ui-$suite" "$suite" || status=1
+  case "$suite" in
+    keyboard-ui | app-ui)
+      # テストのクラスごとに別の xcodebuild で動かす。シミュレータが固まってテストが時間切れになると、
+      # xcodebuild はその回の残りのテストを動かさずに終わる（再試行もされない）ので、範囲を小さくしておく。
+      # 失敗したクラスだけ、もう 1 回動かす。本当の失敗は 2 回とも失敗する
+      target=$([ "$suite" = keyboard-ui ] && echo KeyboardUITests || echo AppUITests)
+      for class in $(grep -hoE "^final class [A-Za-z]+UITests" "Tests/$target"/*.swift | awk '{print $3}' | sort); do
+        if ! run_group "ui-$class" "class:$target/$class"; then
+          summary "  - $class をもう 1 回動かす"
+          xcrun simctl terminate "$UDID" com.nasa9084.capsulets.KeyboardTestHost >/dev/null 2>&1 || true
+          xcrun simctl terminate "$UDID" com.nasa9084.capsulets.AppTestHost >/dev/null 2>&1 || true
+          run_group "ui-$class-again" "class:$target/$class" || status=1
+        fi
+      done
+      ;;
+    *) run_group "ui-$suite" "$suite" || status=1 ;;
+  esac
   if [ "$suite" = standalone-ui ]; then
     run_group ui-keyboard-app keyboard-app || status=1
   fi
