@@ -66,6 +66,8 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
   - `extension-e2e`: 本物のキーボード拡張機能のテスト。毎晩と手動だけで動く
   - `all` は `unit`・`ui`・`standalone-ui`・`extension-e2e`
 - ユニットテストと UI テストの各スイートは、別々の `xcodebuild test-without-building` で動かす（ビルドは 1 回だけ）
+- `keyboard-ui` と `app-ui` は、さらにテストのクラスごとに別の `xcodebuild` で動かし、失敗したクラスだけもう 1 回動かす。
+  シミュレータが固まってテストが時間切れになると、xcodebuild はその回の残りのテストを動かさずに終わる（再試行もされない）ため
 - UI テストは、失敗したものだけもう 1 回動かす（シミュレータがまれにアプリを起動できないため）。2 回とも失敗したら失敗になる。もう 1 回で通ったテストはログの `Test Case ... failed` で分かる
 - 毎晩の実行が失敗すると、Actions に失敗した実行として残る
 - リポジトリの変数 `UI_TESTS_ON_PUSH` を `false` にすると、PR と push では `smoke` も止まり `unit` だけになる
@@ -100,6 +102,8 @@ gh workflow run test.yml --ref <ブランチ> -f suites="unit keyboard-ui"
   `app.keyboards` には出てこないので、`app.descendants` で探す
 - フルアクセスはオフのまま。オンにするには、設定アプリで「フルアクセスを許可」を押して確認に答える必要がある（未対応）
 - 候補の要素の枠は文字の大きさだけ（余白を含まない）。押す場所は、その枠からの位置で決めている
+- `testVerticalScanOfCandidateRow` は、候補の欄を上から下まで 3pt おきに押して、反応しない高さを調べる
+  （2026-12 時点: 欄の上半分、キーボードの上端から約 17pt は、押しても反応しない。テスト用アプリでは再現しない）
 
 ## 候補の欄の押せる範囲（CandidateHitAreaUITests）
 
