@@ -280,6 +280,45 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppUITests
         GENERATE_INFOPLIST_FILE: YES
 
+
+  # 分けたアプリを、そのまま起動して確かめるテスト（毎晩・手動のスイート standalone-ui だけで動かす）。
+  # 起動するアプリはテストのターゲットが決める（XCUIApplication()）ので、Bundle ID をテストに書かない
+  CapsuletsLiteUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/StandaloneUITests/CapsuletsLiteUITests.swift
+    dependencies:
+      - target: CapsuletsLite
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.CapsuletsLiteUITests
+        GENERATE_INFOPLIST_FILE: YES
+
+  LocationLogAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/StandaloneUITests/LocationLogAppUITests.swift
+    dependencies:
+      - target: LocationLogApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.LocationLogAppUITests
+        GENERATE_INFOPLIST_FILE: YES
+
+  KeyboardAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/StandaloneUITests/KeyboardAppUITests.swift
+    dependencies:
+      - target: KeyboardApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.KeyboardAppUITests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   # 分けたアプリをまとめてビルドする（build.yml で、壊れていないかを確かめるためだけに使う。配布はしない）
   StandaloneApps:
@@ -305,3 +344,26 @@ schemes:
         - AppUnitTests
         - KeyboardUITests
         - AppUITests
+
+  # 分けたアプリの起動のテスト。PR で動かす Tests スキームのビルドを重くしないよう、別のスキームにする
+  StandaloneTests:
+    build:
+      targets:
+        CapsuletsLite: all
+        LocationLogApp: all
+        CapsuletsLiteUITests: [test]
+        LocationLogAppUITests: [test]
+    test:
+      targets:
+        - CapsuletsLiteUITests
+        - LocationLogAppUITests
+
+  # キーボードのアプリは変換エンジン入りの拡張機能を含むので、ビルドの時間を分けて測れるよう別のスキームにする
+  KeyboardAppTests:
+    build:
+      targets:
+        KeyboardApp: all
+        KeyboardAppUITests: [test]
+    test:
+      targets:
+        - KeyboardAppUITests

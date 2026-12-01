@@ -5,7 +5,8 @@
 #   keyboard-ui キーボードの UI テストすべて
 #   app-ui      アプリ本体の画面の UI テストすべて
 #   ui          keyboard-ui と app-ui
-#   all         unit と ui
+#   standalone-ui 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。別のスキーム StandaloneTests でビルドする
+#   all         unit と ui と standalone-ui
 # ビルドは最初に 1 回だけ行い（build-for-testing）、選んだスイートをまとめて test-without-building で動かす
 set -euo pipefail
 
@@ -13,8 +14,8 @@ suites=()
 for name in "$@"; do
   case "$name" in
     ui) suites+=(keyboard-ui app-ui) ;;
-    all) suites+=(unit keyboard-ui app-ui) ;;
-    unit | smoke | keyboard-ui | app-ui) suites+=("$name") ;;
+    all) suites+=(unit keyboard-ui app-ui standalone-ui) ;;
+    unit | smoke | keyboard-ui | app-ui | standalone-ui) suites+=("$name") ;;
     *) echo "知らないスイート: $name" >&2; exit 2 ;;
   esac
 done
@@ -26,6 +27,8 @@ only_testing() {
     smoke) echo "-only-testing:KeyboardUITests/KeyboardSmokeUITests -only-testing:AppUITests/AppSmokeUITests" ;;
     keyboard-ui) echo "-only-testing:KeyboardUITests" ;;
     app-ui) echo "-only-testing:AppUITests" ;;
+    standalone-ui) echo "-only-testing:CapsuletsLiteUITests -only-testing:LocationLogAppUITests" ;;
+    keyboard-app) echo "-only-testing:KeyboardAppUITests" ;;
   esac
 }
 
@@ -47,13 +50,29 @@ quiet() {
   grep --line-buffered -vE "^\s*(Compile|SwiftCompile|SwiftDriver|Ld |CodeSign|ProcessInfoPlist|Copy|CpResource|builtin-|cd |export |/Applications/Xcode|SwiftEmitModule|SwiftMergeGeneratedHeaders|ExtractAppIntentsMetadata|write-file|mkdir|Touch|RegisterExecutionPolicyException|Validate|GenerateAssetSymbols|ScanDependencies|ClangStatCache|SwiftExplicitDependency|ProcessProductPackaging|EmitSwiftModule|CreateBuildDirectory|GenerateDSYMFile|Linking|Signing)" || true
 }
 
-common=(-project Capsulets.xcodeproj -scheme Tests -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData)
+destination=(-project Capsulets.xcodeproj -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData)
+common=(-scheme Tests "${destination[@]}")
+standalone=(-scheme StandaloneTests "${destination[@]}")
+keyboard_app=(-scheme KeyboardAppTests "${destination[@]}")
+wants_standalone=false
+for suite in "${suites[@]}"; do
+  if [ "$suite" = standalone-ui ]; then wants_standalone=true; fi
+done
 
 mkdir -p build
 summary "### 所要時間（スイート: ${suites[*]}）"
 t=$SECONDS
 xcodebuild build-for-testing "${common[@]}" -resultBundlePath build/build.xcresult 2>&1 | quiet
 summary "- ビルド: $((SECONDS - t)) 秒"
+if [ "$wants_standalone" = true ]; then
+  # 同じ derivedDataPath なので、変換エンジンなどは上のビルドの分をそのまま使う
+  t=$SECONDS
+  xcodebuild build-for-testing "${standalone[@]}" -resultBundlePath build/build-standalone.xcresult 2>&1 | quiet
+  summary "- 分けたアプリ（CapsuletsLite・足あと）のビルド: $((SECONDS - t)) 秒"
+  t=$SECONDS
+  xcodebuild build-for-testing "${keyboard_app[@]}" -resultBundlePath build/build-keyboard-app.xcresult 2>&1 | quiet
+  summary "- キーボードのアプリのビルド: $((SECONDS - t)) 秒"
+fi
 
 # シミュレータはビルドが終わってから起動する。初回の起動はマシンを数分使い切るので、
 # ビルドと同時に起動すると、ビルドが 2 分から 18 分に延びた（どちらにしても待つ時間は変わらない）
@@ -77,7 +96,10 @@ run_group() {
   # UI テストは、シミュレータがまれにアプリを起動できない（does not have a process ID）ことがあるので、
   # 失敗したテストだけもう 1 回動かす。本当の失敗は 2 回とも失敗するので、見逃さない
   if [ "${name#ui-}" != "$name" ]; then retry=(-retry-tests-on-failure -test-iterations 2); fi
-  xcodebuild test-without-building "${common[@]}" "${only[@]}" ${retry[@]+"${retry[@]}"} \
+  local scheme=("${common[@]}")
+  if [ "$name" = ui-standalone-ui ]; then scheme=("${standalone[@]}"); fi
+  if [ "$name" = ui-keyboard-app ]; then scheme=("${keyboard_app[@]}"); fi
+  xcodebuild test-without-building "${scheme[@]}" "${only[@]}" ${retry[@]+"${retry[@]}"} \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
     -resultBundlePath "build/$name.xcresult" 2>&1 | quiet | tee "build/$name.log" || result=$?
@@ -108,5 +130,8 @@ for suite in ${ui[@]+"${ui[@]}"}; do
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.KeyboardTestHost >/dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.AppTestHost >/dev/null 2>&1 || true
   run_group "ui-$suite" "$suite" || status=1
+  if [ "$suite" = standalone-ui ]; then
+    run_group ui-keyboard-app keyboard-app || status=1
+  fi
 done
 exit $status

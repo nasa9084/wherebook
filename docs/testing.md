@@ -10,12 +10,18 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 | `KeyboardUITests` | キーボードの画面を実際にタップ・フリックする | `KeyboardTestHost` |
 | `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存先の移し替え、ごはんくじのデータ、設定の保存、データの引き継ぎのファイル） | `AppTestHost` |
 | `AppUITests` | アプリ本体の画面（ごはんくじ、キーボードの設定・定型文・ログ、データの引き継ぎの入口） | `AppTestHost` |
+| `CapsuletsLiteUITests` | CapsuletsLite が起動して、ごはんくじの画面が出る（タブなし） | `CapsuletsLite`（配布するものと同じターゲット） |
+| `LocationLogAppUITests` | 足あとのアプリが起動して画面が出る。起動しても、設定を開いても、位置情報の許可を求めない | `LocationLogApp` |
+| `KeyboardAppUITests` | キーボードのアプリが起動して、設定の画面が出る（キーボード拡張機能そのものは動かさない） | `KeyboardApp` |
 
 - `KeyboardTestHost` は、キーボードの画面を入力欄のまね（`FakeTextProxy`）と一緒にふつうのアプリに置いたもの
 - `AppTestHost` は、アプリ本体の画面をキーボード拡張機能なしで置いたもの。変換エンジンを使わない
 - どちらもテスト用で、配布する IPA には入らない。テストはすべて `Tests` スキームで動かす
 - `AppTestHost` は Capsulets と同じ設定（App Group あり、`CAPSULETS_LITE` なし）でビルドする。
-  分けたアプリ（CapsuletsLite・足あと）だけで使う `CAPSULETS_LITE` / `NO_APP_GROUP` のコードは、どのテストでも動かしていない
+  分けたアプリだけで使う `CAPSULETS_LITE` / `NO_APP_GROUP` のコードは、分けたアプリそのものを起動するテスト（`standalone-ui`）でだけ動く
+- 分けたアプリのテストは、起動するアプリをテストのターゲット（`project.yml` の dependencies）で決める（`XCUIApplication()`）。
+  Bundle ID はテストに書かないので、`project.yml` の先頭で ID を変えてもテストは直さなくてよい
+- 分けたアプリのテストは、PR で使う `Tests` スキームとは別のスキーム（`StandaloneTests`、`KeyboardAppTests`）でビルドする
 
 ## ビルドの確認（`.github/workflows/build.yml`）
 
@@ -54,7 +60,9 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 - スイート
   - `unit`: `KeyboardUnitTests` と `AppUnitTests`
   - `smoke`: UI テストのうち `KeyboardSmokeUITests` と `AppSmokeUITests`（ふだんの入力の基本だけ）
-  - `keyboard-ui` / `app-ui`: それぞれの UI テストすべて。`ui` は両方、`all` は `unit` と `ui`
+  - `keyboard-ui` / `app-ui`: それぞれの UI テストすべて。`ui` は両方
+  - `standalone-ui`: 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。毎晩と手動だけで動く
+  - `all` は `unit`・`ui`・`standalone-ui`
 - ユニットテストと UI テストの各スイートは、別々の `xcodebuild test-without-building` で動かす（ビルドは 1 回だけ）
 - UI テストは、失敗したものだけもう 1 回動かす（シミュレータがまれにアプリを起動できないため）。2 回とも失敗したら失敗になる。もう 1 回で通ったテストはログの `Test Case ... failed` で分かる
 - 毎晩の実行が失敗すると、Actions に失敗した実行として残る
