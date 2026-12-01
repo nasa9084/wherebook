@@ -9,6 +9,14 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
+    # ---- 分けたアプリの Bundle ID（仮）。ここだけ変えれば、各ターゲット・App Group・拡張機能の ID が変わる ----
+    # Apple に登録する前に名前と ID を決めること（App Store の名前は世界で 1 つしか使えず、ID は公開後に変えられない）
+    # Capsulets の小さな道具版（キーボードと足あとを外したもの）
+    CAPSULETS_LITE_BUNDLE_ID: com.nasa9084.capsulets
+    # キーボードのアプリ（拡張機能は <この ID>.Keyboard、App Group は group.<この ID>）
+    KEYBOARD_APP_BUNDLE_ID: com.nasa9084.keyboard
+    # 足あとのアプリ
+    LOCATIONLOG_APP_BUNDLE_ID: com.nasa9084.locationlog
 packages:
   # かな漢字変換エンジン（辞書つき）。キーボードに入るコードなので、勝手に新しい版に変わらないよう版を固定する
   AzooKeyKanaKanjiConverter:
@@ -53,7 +61,8 @@ targets:
         CFBundleDisplayName: Kana
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension:
+        # キーボードのアプリ（KeyboardAppExtension）でも同じものを使う
+        NSExtension: &keyboardExtension
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
           NSExtensionAttributes:
@@ -66,6 +75,117 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.Keyboard
         CODE_SIGN_ENTITLEMENTS: Entitlements/CapsuletsKeyboard.entitlements
+
+  # ---- 分けたアプリ（App Store 向けの準備。まだ配布しない） ----
+  # どれも上の Capsulets と同じソースから作る。入れるのは、そのアプリが使う capsulet のフォルダだけ。
+  # 位置情報の許可・裏での実行・App Group は、それを使うアプリにだけ付ける。
+  # ビルドのときの印（SWIFT_ACTIVE_COMPILATION_CONDITIONS）:
+  #   CAPSULETS_LITE  タブに並べる capsulet を減らす（Sources/App/Capsulet.swift の CapsuletRegistry）
+  #   NO_APP_GROUP    App Group を持たない。保存先はアプリの中の UserDefaults にし、足あとの保存先の移し替えもしない
+
+  # Capsulets の小さな道具版。キーボードと足あとを外し、今はごはんくじだけ（タブが 1 つなら、タブは出さない）
+  CapsuletsLite:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/App
+      - Sources/Capsulets/FortuneMeal
+      - Sources/Capsulets/Common
+      - Sources/Assets.xcassets
+      - Shared/AppGroup.swift
+      - Shared/FortuneMeal
+      - path: Apps/CapsuletsLite/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CAPSULETS_LITE_BUNDLE_ID)
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CAPSULETS_LITE NO_APP_GROUP
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Capsulets
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # 暗号を使っていない（輸出規制の申告。App Store Connect の質問を省ける）
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  # キーボードのアプリ。画面は Capsulets の「キーボード」タブと同じ（試し打ち・設定・定型文・ログ）
+  KeyboardApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/KeyboardApp
+        excludes: [PrivacyInfo.xcprivacy]
+      - path: Apps/KeyboardApp/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - Sources/Capsulets/Keyboard
+      - Sources/Capsulets/Common
+      - Sources/Assets.xcassets
+      - Shared/AppGroup.swift
+      - Shared/Keyboard
+    dependencies:
+      - target: KeyboardAppExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID)
+        CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        # SideStore は App ID 名にこの名前を使うので英数字にしておく（日本語の名前は ja.lproj/InfoPlist.strings）
+        INFOPLIST_KEY_CFBundleDisplayName: KanaKeyboard
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  # キーボードのアプリに入れるキーボード本体。中身は CapsuletsKeyboard と同じ
+  KeyboardAppExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Keyboard
+        excludes: [Info.plist]
+      - Shared/AppGroup.swift
+      - Shared/Keyboard
+      - path: Apps/KeyboardAppExtension/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: AzooKeyKanaKanjiConverter
+        product: KanaKanjiConverterModuleWithDefaultDictionary
+    info:
+      path: Apps/KeyboardAppExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Kana
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: *keyboardExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID).Keyboard
+        CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
+
+  # 足あとのアプリ。App Group は持たない（共有する拡張機能がない）
+  LocationLogApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/LocationLogApp
+        excludes: [PrivacyInfo.xcprivacy, Info.plist]
+      - path: Apps/LocationLogApp/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - Sources/Capsulets/LocationLog
+      - Sources/Assets.xcassets
+      - Shared/AppGroup.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LOCATIONLOG_APP_BUNDLE_ID)
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_APP_GROUP
+        GENERATE_INFOPLIST_FILE: YES
+        # 位置情報の許可の説明と、裏での位置の記録
+        INFOPLIST_FILE: Apps/LocationLogApp/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Footprints
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   # ---- ここから下はテスト用（配布する IPA には入らない） ----
 
@@ -161,6 +281,14 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:
+  # 分けたアプリをまとめてビルドする（build.yml で、壊れていないかを確かめるためだけに使う。配布はしない）
+  StandaloneApps:
+    build:
+      targets:
+        CapsuletsLite: all
+        KeyboardApp: all
+        LocationLogApp: all
+
   # テストはすべてこのスキームで動かす。どのテストを動かすかは .github/scripts/run-tests.sh のスイートで選ぶ
   Tests:
     build:
