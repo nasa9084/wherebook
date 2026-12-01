@@ -140,12 +140,11 @@ enable_extension_keyboard() {
   extension_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$appex/Info.plist")
   summary "- キーボード拡張機能: $extension_id"
   xcrun simctl install "$UDID" "$app_path"
-  # 1 つ目を Capsulets のキーボードにして、欄を選んだときに最初に出るようにする
-  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboards -array \
-    "$extension_id" "en_US@sw=QWERTY;hw=Automatic" "emoji@sw=Emoji"
+  # 使えるキーボードを Capsulets のキーボード（と絵文字）だけにして、欄を選んだときに必ずそれが出るようにする
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboards -array "$extension_id" "emoji@sw=Emoji"
   xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboardsExpanded -bool YES
-  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardsCurrentAndNext -array \
-    "$extension_id" "en_US@sw=QWERTY;hw=Automatic"
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardsCurrentAndNext -array "$extension_id" "emoji@sw=Emoji"
+  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardLastUsed -string "$extension_id"
   xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool YES
   xcrun simctl spawn "$UDID" defaults read com.apple.Preferences AppleKeyboards || true
   # 設定を読み直させるため、シミュレータを起動し直す
