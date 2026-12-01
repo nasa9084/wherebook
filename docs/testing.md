@@ -8,12 +8,23 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 | --- | --- | --- |
 | `KeyboardUnitTests` | キーボードのロジック（変換・確定・部分確定・矢印・削除・配列の切り替え・補完・絵文字の名前・定型文・設定） | `KeyboardTestHost` |
 | `KeyboardUITests` | キーボードの画面を実際にタップ・フリックする | `KeyboardTestHost` |
-| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存先の移し替え、ごはんくじのデータ、設定の保存） | `AppTestHost` |
-| `AppUITests` | アプリ本体の画面（ごはんくじ、キーボードの設定・定型文・ログ） | `AppTestHost` |
+| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存先の移し替え、ごはんくじのデータ、設定の保存、データの引き継ぎのファイル） | `AppTestHost` |
+| `AppUITests` | アプリ本体の画面（ごはんくじ、キーボードの設定・定型文・ログ、データの引き継ぎの入口） | `AppTestHost` |
 
 - `KeyboardTestHost` は、キーボードの画面を入力欄のまね（`FakeTextProxy`）と一緒にふつうのアプリに置いたもの
 - `AppTestHost` は、アプリ本体の画面をキーボード拡張機能なしで置いたもの。変換エンジンを使わない
 - どちらもテスト用で、配布する IPA には入らない。テストはすべて `Tests` スキームで動かす
+- `AppTestHost` は Capsulets と同じ設定（App Group あり、`CAPSULETS_LITE` なし）でビルドする。
+  分けたアプリ（CapsuletsLite・足あと）だけで使う `CAPSULETS_LITE` / `NO_APP_GROUP` のコードは、どのテストでも動かしていない
+
+## ビルドの確認（`.github/workflows/build.yml`）
+
+テストとは別に、`build.yml` も PR のたびに動く（main への push のときだけ配布まで進む）。
+
+- `build` ジョブ: Capsulets の IPA を作り、続けて分けたアプリ（スキーム `StandaloneApps`: CapsuletsLite・KeyboardApp・LocationLogApp）をビルドする。分けたアプリは配布しない
+- そのあと、分けたアプリの Info.plist などを確かめる（PrivacyInfo.xcprivacy があること、位置情報の許可と裏での実行は足あとのアプリだけ、拡張機能はキーボードのアプリだけ、など）。違っていればジョブが失敗する
+- `publish` ジョブ（リリースへの書き込み）は main への push のときだけ動く
+- テストのワークフローとは何も共有しない（キャッシュも成果物も渡さない）
 
 ## いつ何が動くか
 
