@@ -1,6 +1,8 @@
 import Foundation
 
-/// アプリ本体と拡張機能（キーボードなど）で共有する保存先（すべての capsulet で1つの App Group を使う）
+/// アプリ本体と拡張機能（キーボードなど）で共有する保存先（すべての capsulet で1つの App Group を使う）。
+/// 分けたアプリ（キーボードのアプリ）では、そのアプリと拡張機能だけの App Group になる。
+/// App Group を持たないアプリ（NO_APP_GROUP を付けてビルドするもの）は、アプリの中の UserDefaults を使う
 enum AppGroup {
     static let baseBundleID = "com.nasa9084.capsulets"
     /// 拡張機能の Bundle ID の末尾（本体の Bundle ID に戻すために外す）
@@ -19,7 +21,12 @@ enum AppGroup {
     }
 
     static var defaults: UserDefaults {
-        UserDefaults(suiteName: id) ?? .standard
+        #if NO_APP_GROUP
+        // 共有する拡張機能がないので、App Group は付けていない
+        return .standard
+        #else
+        return UserDefaults(suiteName: id) ?? .standard
+        #endif
     }
 }
 
