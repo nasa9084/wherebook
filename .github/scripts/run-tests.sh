@@ -140,13 +140,19 @@ enable_extension_keyboard() {
   extension_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$appex/Info.plist")
   summary "- キーボード拡張機能: $extension_id"
   xcrun simctl install "$UDID" "$app_path"
-  # 使えるキーボードを Capsulets のキーボード（と絵文字）だけにして、欄を選んだときに必ずそれが出るようにする
-  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboards -array "$extension_id" "emoji@sw=Emoji"
-  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences AppleKeyboardsExpanded -bool YES
-  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardsCurrentAndNext -array "$extension_id" "emoji@sw=Emoji"
-  xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardLastUsed -string "$extension_id"
+  # 書く前の全体の領域にあったキーボードの設定（どの名前で入っているかを確かめるため）
+  xcrun simctl spawn "$UDID" defaults read -g 2>/dev/null | grep -iE "keyboard|AppleLanguages|AppleLocale" | head -20 || true
+  # 使えるキーボードを Capsulets のキーボード（と絵文字）だけにして、欄を選んだときに必ずそれが出るようにする。
+  # どこに書けば効くかが iOS の版で違うので、設定アプリの領域と全体の領域（-g）の両方に書く
+  for domain in com.apple.Preferences -g; do
+    xcrun simctl spawn "$UDID" defaults write $domain AppleKeyboards -array "$extension_id" "emoji@sw=Emoji"
+    xcrun simctl spawn "$UDID" defaults write $domain AppleKeyboardsExpanded -bool YES
+    xcrun simctl spawn "$UDID" defaults write $domain KeyboardsCurrentAndNext -array "$extension_id" "emoji@sw=Emoji"
+    xcrun simctl spawn "$UDID" defaults write $domain KeyboardLastUsed -string "$extension_id"
+  done
   xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool YES
   xcrun simctl spawn "$UDID" defaults read com.apple.Preferences AppleKeyboards || true
+  xcrun simctl spawn "$UDID" defaults read com.apple.Preferences 2>/dev/null | grep -iE "keyboard" | head -20 || true
   # 設定を読み直させるため、シミュレータを起動し直す
   xcrun simctl shutdown "$UDID"
   xcrun simctl boot "$UDID"
