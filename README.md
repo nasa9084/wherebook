@@ -24,10 +24,19 @@ GitHub Actionsで未署名のIPAをビルドし、SideStoreで無料Apple IDで�
   - `build-<番号>` リリースに `Capsulets.ipa` を添付
   - `source` リリースの `source.json`（SideStore用ソース）を最新ビルドで上書き
 
+## 分けたアプリ（準備中）
+
+App Store に出すために、同じソースから別のアプリも作れるようにしてある（まだ配布しない。`build.yml` がビルドできるかだけを確かめる）。
+
+- `KeyboardApp`（＋ `KeyboardAppExtension`）: キーボードだけ。`Apps/KeyboardApp/`
+- `LocationLogApp`: 足あとだけ。`Apps/LocationLogApp/`
+- `CapsuletsLite`: キーボードと足あとを外した Capsulets（今はごはんくじだけ）
+- Bundle ID は `project.yml` の先頭（仮）。残っている作業は `docs/app-store-readiness.md`
+
 ## capsulet の足し方
 
 1. `Sources/Capsulets/<名前>/` に画面を作る
-2. `Sources/App/Capsulet.swift` の `CapsuletRegistry.all` に追加する（タブ名・SF Symbolsのアイコン・画面）
+2. `Sources/App/Capsulet.swift` の `CapsuletRegistry.all` に追加する（タブ名・SF Symbolsのアイコン・画面）。`CapsuletsLite` にも入れるなら、`CAPSULETS_LITE` の側の一覧と、`project.yml` の `CapsuletsLite` のソースにも足す
 3. 保存するデータがあれば `CapsuletStorage(prefix: "<名前>")` を使う（`@AppStorage` を使うときもキーに `<名前>.` を付ける）
 4. ウィジェットを作るなら、すべての capsulet で1つのウィジェット拡張機能にまとめる（App IDを増やさないため）。ごはんくじのウィジェットを入れていたときの構成は git の履歴にある
 
