@@ -25,7 +25,7 @@ done
 only_testing() {
   case "$1" in
     unit) echo "-only-testing:KeyboardUnitTests -only-testing:AppUnitTests" ;;
-    smoke) echo "-only-testing:KeyboardUITests/KeyboardSmokeUITests -only-testing:AppUITests/AppSmokeUITests" ;;
+    smoke) echo "-only-testing:KeyboardUITests/KeyboardSmokeUITests -only-testing:KeyboardUITests/CandidateHitAreaSmokeUITests -only-testing:AppUITests/AppSmokeUITests" ;;
     keyboard-ui) echo "-only-testing:KeyboardUITests" ;;
     app-ui) echo "-only-testing:AppUITests" ;;
     standalone-ui) echo "-only-testing:CapsuletsLiteUITests -only-testing:LocationLogAppUITests" ;;
