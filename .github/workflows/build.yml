@@ -3,13 +3,16 @@ name: Build IPA for SideStore
 on:
   push:
     branches: [main]
+  # PR では build ジョブだけが動く（ビルドできるかを確かめるだけ。publish ジョブは main だけ）
+  pull_request:
   workflow_dispatch:
 
 # 既定では何の権限も渡さない。必要なジョブにだけ、必要な権限を付ける
 permissions: {}
 
 concurrency:
-  group: build
+  # main のビルドは今までどおり 1 つずつ順に動かす。PR のビルドは、main の配布を待たせないよう別の列にする
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -96,9 +99,65 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # 分けたアプリ（App Store 向けに準備中。まだ配布しない）が壊れていないかを、ビルドして確かめる。
+      # Capsulets の IPA を作って渡したあとに行い、できたものは IPA にもリリースにも入れない。
+      # 同じ derivedDataPath・同じ設定でビルドするので、変換エンジンなどは上のビルドの分をそのまま使う
+      - name: Build standalone apps (unsigned, not published)
+        run: |
+          start=$SECONDS
+          xcodebuild \
+            -project "$APP_NAME.xcodeproj" \
+            -scheme StandaloneApps \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          echo "- 分けたアプリのビルド: $((SECONDS - start)) 秒" >> "$GITHUB_STEP_SUMMARY"
+
+      # 分けたアプリに、そのアプリが使う許可や設定だけが入っているかを確かめる
+      - name: Check standalone apps
+        run: |
+          P=build/Build/Products/Release-iphoneos
+          fail=0
+          get() { /usr/libexec/PlistBuddy -c "Print :$2" "$P/$1/Info.plist" 2>/dev/null; }
+          expect() { if [ "$2" != "$3" ]; then echo "::error::$1: 「$3」のはずが「$2」"; fail=1; fi; }
+          for app in CapsuletsLite.app KeyboardApp.app LocationLogApp.app KeyboardApp.app/PlugIns/KeyboardAppExtension.appex; do
+            echo "$app: $(get "$app" CFBundleIdentifier) / $(get "$app" CFBundleDisplayName)"
+            [ -f "$P/$app/PrivacyInfo.xcprivacy" ] || { echo "::error::$app に PrivacyInfo.xcprivacy がない"; fail=1; }
+            expect "$app CFBundleURLTypes" "$(get "$app" CFBundleURLTypes)" ""
+          done
+          for app in CapsuletsLite.app KeyboardApp.app LocationLogApp.app; do
+            expect "$app ITSAppUsesNonExemptEncryption" "$(get "$app" ITSAppUsesNonExemptEncryption)" false
+          done
+          # 位置情報は足あとのアプリだけ
+          for app in CapsuletsLite.app KeyboardApp.app; do
+            expect "$app UIBackgroundModes" "$(get "$app" UIBackgroundModes)" ""
+            expect "$app NSLocationWhenInUseUsageDescription" "$(get "$app" NSLocationWhenInUseUsageDescription)" ""
+          done
+          expect "LocationLogApp UIBackgroundModes" "$(get LocationLogApp.app UIBackgroundModes:0)" location
+          [ -n "$(get LocationLogApp.app NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::足あとのアプリに位置情報の説明がない"; fail=1; }
+          # 拡張機能はキーボードのアプリだけ
+          for app in CapsuletsLite.app LocationLogApp.app; do
+            [ ! -d "$P/$app/PlugIns" ] || { echo "::error::$app に拡張機能が入っている"; fail=1; }
+          done
+          expect "KeyboardAppExtension RequestsOpenAccess" \
+            "$(get KeyboardApp.app/PlugIns/KeyboardAppExtension.appex NSExtension:NSExtensionAttributes:RequestsOpenAccess)" true
+          for app in KeyboardApp.app LocationLogApp.app; do
+            [ -f "$P/$app/ja.lproj/InfoPlist.strings" ] || { echo "::error::$app に日本語の名前がない"; fail=1; }
+          done
+          exit $fail
+
   # リリースを書き込めるのはこのジョブだけ。リポジトリのコードも外のコードも動かさず、できた IPA を置くだけにする
   publish:
     needs: build
+    # 配布するのは main だけ（PR や、ほかのブランチで手動で動かしたときは配布しない）
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
