@@ -6,6 +6,7 @@
 #   app-ui      アプリ本体の画面の UI テストすべて
 #   ui          keyboard-ui と app-ui
 #   standalone-ui 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。別のスキーム StandaloneTests でビルドする
+#   extension-e2e-touch / extension-e2e-flick  extension-e2e のうち、押せる範囲のテスト / 隣のキーまでのフリックのテストだけ
 #   extension-e2e 本物のキーボード拡張機能を Capsulets の欄で使う（スキーム ExtensionE2E）。シミュレータの設定でキーボードを有効にしてから動かす
 #   all         unit と ui と standalone-ui と extension-e2e
 # ビルドは最初に 1 回だけ行い（build-for-testing）、選んだスイートをまとめて test-without-building で動かす
@@ -16,7 +17,7 @@ for name in "$@"; do
   case "$name" in
     ui) suites+=(keyboard-ui app-ui) ;;
     all) suites+=(unit keyboard-ui app-ui standalone-ui extension-e2e) ;;
-    unit | smoke | keyboard-ui | app-ui | standalone-ui | extension-e2e) suites+=("$name") ;;
+    unit | smoke | keyboard-ui | app-ui | standalone-ui | extension-e2e | extension-e2e-touch | extension-e2e-flick) suites+=("$name") ;;
     *) echo "知らないスイート: $name" >&2; exit 2 ;;
   esac
 done
@@ -31,6 +32,8 @@ only_testing() {
     standalone-ui) echo "-only-testing:CapsuletsLiteUITests -only-testing:LocationLogAppUITests" ;;
     keyboard-app) echo "-only-testing:KeyboardAppUITests" ;;
     extension-e2e) echo "-only-testing:KeyboardExtensionE2ETests" ;;
+    extension-e2e-touch) echo "-only-testing:KeyboardExtensionE2ETests/KeyboardExtensionE2ETests" ;;
+    extension-e2e-flick) echo "-only-testing:KeyboardExtensionE2ETests/KeyboardExtensionFlickE2ETests" ;;
     class:*) echo "-only-testing:${1#class:}" ;;
   esac
 }
@@ -62,7 +65,7 @@ wants_standalone=false
 wants_e2e=false
 for suite in "${suites[@]}"; do
   if [ "$suite" = standalone-ui ]; then wants_standalone=true; fi
-  if [ "$suite" = extension-e2e ]; then wants_e2e=true; fi
+  case "$suite" in extension-e2e*) wants_e2e=true ;; esac
 done
 
 mkdir -p build
@@ -111,7 +114,7 @@ run_group() {
   local scheme=("${common[@]}")
   if [ "$name" = ui-standalone-ui ]; then scheme=("${standalone[@]}"); fi
   if [ "$name" = ui-keyboard-app ]; then scheme=("${keyboard_app[@]}"); fi
-  if [ "$name" = ui-extension-e2e ]; then scheme=("${extension_e2e[@]}"); fi
+  case "$name" in ui-extension-e2e*) scheme=("${extension_e2e[@]}") ;; esac
   xcodebuild test-without-building "${scheme[@]}" "${only[@]}" ${retry[@]+"${retry[@]}"} \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
@@ -172,9 +175,7 @@ for suite in ${ui[@]+"${ui[@]}"}; do
   # 前のスイートのアプリを終わらせておく
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.KeyboardTestHost >/dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.AppTestHost >/dev/null 2>&1 || true
-  if [ "$suite" = extension-e2e ]; then
-    enable_extension_keyboard || status=1
-  fi
+  case "$suite" in extension-e2e*) enable_extension_keyboard || status=1 ;; esac
   case "$suite" in
     keyboard-ui | app-ui)
       # テストのクラスごとに別の xcodebuild で動かす。シミュレータが固まってテストが時間切れになると、
