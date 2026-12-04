@@ -1,7 +1,7 @@
 import CoreLocation
 import Foundation
 
-/// 期間の中の 1 行（滞在か移動）
+/// One row within a period (a stay or a movement)
 struct TimelineRow: Identifiable {
     enum Kind {
         case stay
@@ -11,23 +11,23 @@ struct TimelineRow: Identifiable {
     let id = UUID()
     let kind: Kind
     let start: Date
-    /// 滞在中のときは nil
+    /// nil while the stay is ongoing
     let end: Date?
     let title: String
     let detail: String
-    /// 滞在した場所（移動のときは nil）
+    /// The place stayed at (nil for a movement)
     let coordinate: CLLocationCoordinate2D?
 }
 
-/// 期間で調べた結果
+/// The result of looking up a period
 struct TimelineResult {
-    /// 地図に描く線の 1 点（いつ、どこにいたか）
+    /// One point of the line drawn on the map (when and where the person was)
     struct Sample {
         let time: Date
         let coordinate: CLLocationCoordinate2D
     }
 
-    /// 時刻の順に並んだ点（多いときは間引いてある）
+    /// Points in time order (thinned out when there are many)
     var samples: [Sample] = []
     var rows: [TimelineRow] = []
     var pointCount = 0
@@ -36,12 +36,12 @@ struct TimelineResult {
         samples.map(\.coordinate)
     }
 
-    /// その時刻にいた場所。記録が 10 分以上あいている間は、あく前の場所にいたことにする
+    /// The place the person was at that time. If the records are 10 minutes or more apart, the person is assumed to have stayed where they were before the gap
     func coordinate(at time: Date) -> CLLocationCoordinate2D? {
         guard let first = samples.first, let last = samples.last else { return nil }
         if time <= first.time { return first.coordinate }
         if time >= last.time { return last.coordinate }
-        // time より後の最初の点を二分探索で探す
+        // Find the first point after time with a binary search
         var low = 0
         var high = samples.count - 1
         while low < high {
@@ -63,7 +63,7 @@ struct TimelineResult {
         )
     }
 
-    /// その時刻の滞在か移動
+    /// The stay or movement at that time
     func row(at time: Date) -> TimelineRow? {
         rows.last { $0.start <= time && time <= ($0.end ?? .distantFuture) }
     }
@@ -71,7 +71,7 @@ struct TimelineResult {
 
 @MainActor
 enum LocationQueries {
-    // MARK: - 期間から
+    // MARK: - By period
 
     static func timeline(from start: Date, to end: Date) -> TimelineResult {
         let store = LocationStore.shared
@@ -80,7 +80,7 @@ enum LocationQueries {
 
         var result = TimelineResult()
         result.pointCount = points.count
-        // 点が多いときは、地図に描く線を間引く
+        // When there are many points, thin out the line drawn on the map
         let step = max(1, points.count / 3000)
         result.samples = stride(from: 0, to: points.count, by: step).map {
             TimelineResult.Sample(time: points[$0].timestamp, coordinate: points[$0].coordinate)
@@ -91,13 +91,13 @@ enum LocationQueries {
 
         var cursor = start
         for (index, visit) in visits.enumerated() {
-            // 「滞在中」のまま次の滞在があるもの（前に記録した分）は、次に着いた時点で終わったことにする
+            // A stay still marked "ongoing" while a later stay exists (recorded earlier) is treated as ended when the next one arrived
             let nextArrival = visits.dropFirst(index + 1).first?.arrival
             let departure = visit.departure ?? nextArrival
-            // iOS がまれに「出発が到着より前」の滞在を届けることがある。前の滞在に含まれるものと合わせて飛ばす
+            // iOS rarely delivers a stay whose departure is before its arrival. Skip it together with those contained in the previous stay
             if let departure, departure < visit.arrival { continue }
             if let departure, departure <= cursor, visit.arrival < cursor { continue }
-            // 同じ場所での滞在が少しの間を置いて続いたら、1 つにまとめる
+            // If stays at the same place continue after a short gap, merge them into one
             if let last = result.rows.last, let lastEnd = last.end,
                shouldMergeStay(last, arrival: visit.arrival, coordinate: visit.coordinate) {
                 let newEnd = departure.map { max($0, lastEnd) }
@@ -131,19 +131,19 @@ enum LocationQueries {
         return result
     }
 
-    /// 滞在の行の見出し。場所の名前は付けない（どこにいたかは地図で分かる）
+    /// The heading of a stay row. No place name is attached (the map shows where the person was)
     nonisolated static let stayTitle = "滞在"
 
-    /// 同じ場所とみなす距離（m）。moveRow が 100 m 未満の動きを誤差の揺れとして出さないのと合わせる
+    /// The distance (m) treated as the same place. Matches moveRow treating movements under 100 m as error jitter and not showing them
     nonisolated static let samePlaceRadius: CLLocationDistance = 100
 
-    /// 2 つの滞在が同じ場所か
+    /// Whether two stays are at the same place
     nonisolated static func isSamePlace(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Bool {
         CLLocation(latitude: a.latitude, longitude: a.longitude)
             .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude)) <= samePlaceRadius
     }
 
-    /// 直前の行が同じ場所での滞在で、終わってから 10 分たたないうちに次の滞在が始まったら、1 つにまとめる
+    /// If the previous row is a stay at the same place and the next stay begins less than 10 minutes after it ended, merge them into one
     nonisolated static func shouldMergeStay(
         _ last: TimelineRow, arrival: Date, coordinate: CLLocationCoordinate2D
     ) -> Bool {
@@ -159,7 +159,7 @@ enum LocationQueries {
         for (previous, next) in zip(segment, segment.dropFirst()) {
             distance += next.location.distance(from: previous.location)
         }
-        // ほとんど動いていないものは、誤差の揺れなので出さない
+        // Things that barely moved are error jitter, so do not show them
         guard distance >= 100 else { return nil }
         return TimelineRow(
             kind: .move,
@@ -171,9 +171,9 @@ enum LocationQueries {
         )
     }
 
-    // MARK: - 場所から
+    // MARK: - By place
 
-    /// 中心から半径 radius（m）の中にいた時間帯。新しい順
+    /// The periods when the person was within radius (m) of the center. Newest first
     static func stays(near center: CLLocationCoordinate2D, radius: Double) -> [DateInterval] {
         let store = LocationStore.shared
         let centerLocation = CLLocation(latitude: center.latitude, longitude: center.longitude)
@@ -184,7 +184,7 @@ enum LocationQueries {
             intervals.append(DateInterval(start: visit.arrival, end: max(visit.arrival, visit.departure ?? Date())))
         }
 
-        // 範囲内の点を、時間が近いものどうしでまとめる
+        // Group points within the range that are close in time
         let maxGap: TimeInterval = 20 * 60
         var current: DateInterval?
         for point in store.points(in: box) where point.location.distance(from: centerLocation) <= radius {
@@ -201,7 +201,7 @@ enum LocationQueries {
             intervals.append(interval)
         }
 
-        // 重なるもの・すぐ続くものを 1 つにする
+        // Merge those that overlap or follow right after one another
         var merged: [DateInterval] = []
         for interval in intervals.sorted(by: { $0.start < $1.start }) {
             if let last = merged.last, interval.start.timeIntervalSince(last.end) <= 10 * 60 {
@@ -213,7 +213,7 @@ enum LocationQueries {
         return merged.reversed()
     }
 
-    // MARK: - 表示用の文字
+    // MARK: - Display strings
 
     static func durationText(from start: Date, to end: Date) -> String {
         let minutes = safeInt(end.timeIntervalSince(start) / 60)
@@ -227,7 +227,7 @@ enum LocationQueries {
         meters < 1000 ? "\(safeInt(meters / 10) * 10) m" : String(format: "%.1f km", meters / 1000)
     }
 
-    /// 0 以上の整数にする。大きすぎる数や数でない値（壊れた記録）を Int にすると落ちるので、範囲に収めてから変える
+    /// Make it a non-negative integer. Converting a too-large or non-numeric value (a corrupted record) to Int crashes, so convert after clamping it into range
     static func safeInt(_ value: Double) -> Int {
         guard value.isFinite else { return 0 }
         return Int(min(max(value, 0), 1_000_000_000))
@@ -266,7 +266,7 @@ enum LocationQueries {
     static func dateTimeText(_ date: Date) -> String { dateTimeFormatter.string(from: date) }
     static func dateText(_ date: Date) -> String { dateFormatter.string(from: date) }
 
-    /// 「9:12〜12:40」。日付をまたぐときは終わりにも日付を付ける
+    /// "9:12〜12:40". When it crosses a date, the end also gets a date
     static func rangeText(from start: Date, to end: Date?, showsDate: Bool) -> String {
         let startText = showsDate ? dateTimeText(start) : timeText(start)
         guard let end else { return "\(startText)〜" }

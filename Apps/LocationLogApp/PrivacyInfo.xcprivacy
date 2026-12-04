@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
-<!-- プライバシーマニフェスト（足あとのアプリ）。CA92.1: アプリだけが読む UserDefaults（記録の細かさ、最後に書き出した日）。位置の記録は端末の中だけに置く -->
+<!-- Privacy manifest (location log app). CA92.1: UserDefaults read only by the app (recording detail, the date of the last export). Location records are kept only on the device -->
 <dict>
-	<!-- 追跡（トラッキング）はしない。通信するコードも入っていない -->
+	<!-- No tracking. No networking code is included either -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- 端末の外に送るデータは無い（App Store の「収集」には当たらない） -->
+	<!-- No data is sent off the device (nothing counts as "collection" for the App Store) -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>

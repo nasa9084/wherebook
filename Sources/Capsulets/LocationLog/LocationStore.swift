@@ -3,15 +3,15 @@ import Foundation
 import SwiftData
 import UIKit
 
-/// 記録した 1 点
+/// One recorded point
 @Model
 final class LocationPoint {
     var timestamp: Date
     var latitude: Double
     var longitude: Double
-    /// 水平方向の誤差（m）
+    /// Horizontal error (m)
     var accuracy: Double
-    /// アプリを開いていない間（裏で動いているか、iOS に起こされたとき）に記録したか
+    /// Whether it was recorded while the app was not open (running in the background, or when iOS woke it)
     var recordedInBackground: Bool = false
 
     init(timestamp: Date, latitude: Double, longitude: Double, accuracy: Double, recordedInBackground: Bool) {
@@ -31,18 +31,18 @@ final class LocationPoint {
     }
 }
 
-/// iOS が検出した滞在（ある場所に着いてから離れるまで）
+/// A stay detected by iOS (from arriving at a place until leaving it)
 @Model
 final class StayVisit {
     var arrival: Date
-    /// まだ滞在中のときは nil
+    /// nil while the stay is ongoing
     var departure: Date?
     var latitude: Double
     var longitude: Double
     var accuracy: Double
-    /// 以前の版が住所から付けていた場所の名前。もう書きも表示もしない。
-    /// 保存の形（スキーマ）を変えると保存先の移し替えがもう一段増えるので、項目だけ残している。
-    /// 前の版で付いた値は消さずにそのまま置いておく
+    /// The place name that earlier versions attached from the address. No longer written or shown.
+    /// Changing the saved format (schema) would add another step to moving the store, so only the field is kept.
+    /// Values attached by earlier versions are left as they are, not deleted
     var placeName: String?
 
     init(arrival: Date, departure: Date?, latitude: Double, longitude: Double, accuracy: Double) {
@@ -62,14 +62,14 @@ final class StayVisit {
     }
 }
 
-/// 位置の記録の保存先（端末の中の、このアプリだけが読める場所に置く）
+/// Where location records are saved (a place on the device that only this app can read)
 @MainActor
 final class LocationStore {
     static let shared = LocationStore()
 
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
-    /// 記録のファイルがどこにあるか（設定の画面で確かめるためのもの。場所の種類だけを返す）
+    /// Where the record file is (for checking on the settings screen; returns only the kind of location)
     var storeLocationText: String {
         guard let configuration = container.configurations.first else { return "不明" }
         if configuration.isStoredInMemoryOnly || configuration.url.path == "/dev/null" {
@@ -83,20 +83,20 @@ final class LocationStore {
         return "アプリの中"
     }
 
-    /// 保存先の移動が済んでいないときなどの説明（設定の画面に出す）。問題がなければ nil
+    /// An explanation for cases such as when moving the store is not finished (shown on the settings screen). nil if there is no problem
     var migrationStatusText: String? { migrationStatus?.text }
     private let migrationStatus: LocationStoreMigration.Status?
 
-    /// バックアップ（LocationBackup.swift）から使う
+    /// For use from backup (LocationBackup.swift)
     var modelContext: ModelContext { container.mainContext }
     private var lastPointDate: Date?
 
     private init() {
-        // 保存先を App Group からアプリの中へ移してから開く（LocationStoreMigration.swift）。
-        // ほかのどこよりも先にここで開くので、移している間に記録を書き込むものはない。
-        // 保存先を開けないときも、アプリ全体は落とさない（この起動の間だけメモリに置く）
+        // Open after moving the store from the App Group into the app (LocationStoreMigration.swift).
+        // It is opened here before anything else, so nothing writes records while moving.
+        // Even if the store cannot be opened, do not bring the whole app down (keep it in memory for this launch only)
         #if NO_APP_GROUP
-        // 分けたアプリ（足あとだけのアプリ）は App Group を持たず、前の版の記録も無いので、移し替えはしない
+        // The split-out app (the Ashiato-only app) has no App Group and no records from earlier versions, so there is nothing to move
         let opened = LocationStoreMigration.openWithoutMigration()
         #else
         let opened = LocationStoreMigration.openContainer()
@@ -106,7 +106,7 @@ final class LocationStore {
         closeStaleVisits()
     }
 
-    /// 前の版で「滞在中」のまま残った滞在を、次の滞在に着いた時点で終わったことにする
+    /// A stay left "ongoing" by an earlier version is treated as ended when the next stay arrives
     private func closeStaleVisits() {
         let descriptor = FetchDescriptor<StayVisit>(sortBy: [SortDescriptor(\.arrival)])
         let visits = (try? context.fetch(descriptor)) ?? []
@@ -116,11 +116,11 @@ final class LocationStore {
         try? context.save()
     }
 
-    // MARK: - 記録
+    // MARK: - Recording
 
     func add(_ location: CLLocation) {
-        // 同じ場所の通知が続けて届くことがあるので、数秒以内のものは捨てる。
-        // アプリを起動し直した直後は、iOS が前回と同じ位置をもう一度届けるので、保存済みの最後の点とも比べる
+        // Notifications for the same place can arrive in succession, so discard those within a few seconds.
+        // Right after the app is relaunched iOS delivers the same location as last time again, so also compare with the last saved point
         if lastPointDate == nil {
             lastPointDate = recentPoints(limit: 1).first?.timestamp
         }
@@ -138,19 +138,19 @@ final class LocationStore {
         try? context.save()
     }
 
-    /// 滞在は「着いた」ときと「離れた」ときの 2 回届く。2 回目は 1 回目の記録を更新する
+    /// A stay is delivered twice, on arrival and on departure. The second updates the record from the first
     func add(_ visit: CLVisit) {
         let arrival = visit.arrivalDate == .distantPast ? Date() : visit.arrivalDate
         let departure: Date? = visit.departureDate == .distantFuture ? nil : visit.departureDate
-        // 「離れた」の通知は「着いた」と同じ到着時刻で届く。保存のずれを見込んで 1 分以内なら同じ滞在とみなす
+        // The "departed" notification arrives with the same arrival time as the "arrived" one. Allowing for save drift, treat it as the same stay if within 1 minute
         let (from, to) = (arrival.addingTimeInterval(-60), arrival.addingTimeInterval(60))
         var descriptor = FetchDescriptor<StayVisit>(predicate: #Predicate<StayVisit> { $0.arrival >= from && $0.arrival <= to })
         descriptor.fetchLimit = 1
         if let existing = try? context.fetch(descriptor).first {
             existing.departure = departure
         } else {
-            // 新しい場所に着いたのに「滞在中」のまま残っている前の滞在は、ここに着いた時点で終わったことにする
-            // （「離れた」の通知は、アプリが起こされなかったなどで届かないことがある）
+            // A previous stay still left "ongoing" when a new place is reached is treated as ended at the time of arrival here
+            // (the "departed" notification may never arrive, for example because the app was not woken)
             let open = FetchDescriptor<StayVisit>(predicate: #Predicate<StayVisit> { $0.departure == nil && $0.arrival < arrival })
             for visit in (try? context.fetch(open)) ?? [] {
                 visit.departure = arrival
@@ -166,7 +166,7 @@ final class LocationStore {
         try? context.save()
     }
 
-    // MARK: - 検索
+    // MARK: - Search
 
     func points(from start: Date, to end: Date) -> [LocationPoint] {
         let descriptor = FetchDescriptor<LocationPoint>(
@@ -176,7 +176,7 @@ final class LocationStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
-    /// 期間に少しでも重なる滞在
+    /// Stays that overlap the period even a little
     func visits(from start: Date, to end: Date) -> [StayVisit] {
         let descriptor = FetchDescriptor<StayVisit>(
             predicate: #Predicate<StayVisit> { $0.arrival <= end },
@@ -208,14 +208,14 @@ final class LocationStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
-    /// 新しい順に limit 件
+    /// The newest limit items
     func recentPoints(limit: Int) -> [LocationPoint] {
         var descriptor = FetchDescriptor<LocationPoint>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
         descriptor.fetchLimit = limit
         return (try? context.fetch(descriptor)) ?? []
     }
 
-    // MARK: - 件数と削除
+    // MARK: - Counts and deletion
 
     var pointCount: Int {
         (try? context.fetchCount(FetchDescriptor<LocationPoint>())) ?? 0
@@ -244,14 +244,14 @@ final class LocationStore {
     }
 }
 
-/// 緯度経度の四角い範囲（まず四角で絞り込んでから、距離を正確に測る）
+/// A rectangular range of latitude and longitude (first narrow down with the rectangle, then measure distance exactly)
 struct BoundingBox {
     let minLatitude: Double
     let maxLatitude: Double
     let minLongitude: Double
     let maxLongitude: Double
 
-    /// 中心から半径 radius（m）の円がすっぽり入る四角
+    /// The rectangle that entirely contains the circle of radius (m) from the center
     init(center: CLLocationCoordinate2D, radius: Double) {
         let latitudeDelta = radius / 111_000
         let longitudeDelta = radius / (111_000 * max(cos(center.latitude * .pi / 180), 0.01))

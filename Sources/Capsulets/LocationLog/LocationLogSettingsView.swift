@@ -1,7 +1,7 @@
 import CoreLocation
 import SwiftUI
 
-/// 記録の細かさ、位置情報の許可、たまった記録の件数と削除
+/// Recording detail, location permission, and the number of accumulated records and deleting them
 struct LocationLogSettingsView: View {
     @ObservedObject private var recorder = LocationRecorder.shared
     @Environment(\.dismiss) private var dismiss
@@ -167,14 +167,14 @@ struct LocationLogSettingsView: View {
     private func importBackup(_ result: Result<URL, Error>) {
         do {
             let url = try result.get()
-            // 「ファイル」で選んだ、アプリの外にあるファイルを読むための手続き
+            // The procedure for reading a file outside the app that was chosen in "Files"
             let isScoped = url.startAccessingSecurityScopedResource()
             defer {
                 if isScoped {
                     url.stopAccessingSecurityScopedResource()
                 }
             }
-            // 大きすぎるファイルは、読む前に断る（メモリを使い切って落ちないように）
+            // Reject files that are too large before reading (so the app does not run out of memory and crash)
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size <= LocationBackup.maxFileSize else { throw LocationBackup.BackupError.tooLarge }
             let (backup, dropped) = try LocationBackup(fileData: Data(contentsOf: url)).sanitized()
@@ -206,7 +206,7 @@ struct LocationLogSettingsView: View {
     }
 }
 
-/// 記録した点を新しい順に並べる（記録がちゃんと取れているか確かめるための画面）
+/// List the recorded points newest first (a screen to check that recording is working properly)
 struct LocationPointListView: View {
     @State private var points: [LocationPoint] = []
 

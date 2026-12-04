@@ -22,7 +22,7 @@ settings:
     # If empty, the TestFlight upload does nothing. Regular (unsigned) builds are unaffected
     APP_STORE_TEAM_ID: "N39449B642"
 packages:
-  # かな漢字変換エンジン（辞書つき）。キーボードに入るコードなので、勝手に新しい版に変わらないよう版を固定する
+  # The kana-kanji conversion engine (with dictionary). It goes into the keyboard, so pin the version so it does not change to a new one on its own
   AzooKeyKanaKanjiConverter:
     url: https://github.com/azooKey/AzooKeyKanaKanjiConverter
     exactVersion: 0.11.2
@@ -40,7 +40,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets
         CODE_SIGN_ENTITLEMENTS: Entitlements/Capsulets.entitlements
         GENERATE_INFOPLIST_FILE: YES
-        # 生成される Info.plist に、このファイルの項目（URL スキームなど）が足される
+        # Items from this file (URL scheme and so on) are added to the generated Info.plist
         INFOPLIST_FILE: Supporting/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Capsulets
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -48,7 +48,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme: {}
 
-  # 日本語入力キーボード（フリック）
+  # The Japanese input keyboard (flick)
   CapsuletsKeyboard:
     type: app-extension
     platform: iOS
@@ -61,11 +61,11 @@ targets:
     info:
       path: Keyboard/Info.plist
       properties:
-        # SideStore は App ID 名にこの名前を使うので英数字にしておく
+        # SideStore uses this name for the App ID name, so keep it alphanumeric
         CFBundleDisplayName: Kana
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # キーボードのアプリ（KeyboardAppExtension）でも同じものを使う
+        # The same is used for the keyboard app (KeyboardAppExtension) too
         NSExtension: &keyboardExtension
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
@@ -73,21 +73,21 @@ targets:
             IsASCIICapable: false
             PrefersRightToLeft: false
             PrimaryLanguage: ja-JP
-            # タイプ音と、アプリで登録した定型文の読み込みに「フルアクセスを許可」が必要
+            # "Allow Full Access" is needed for typing sounds and for loading snippets registered in the app
             RequestsOpenAccess: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.Keyboard
         CODE_SIGN_ENTITLEMENTS: Entitlements/CapsuletsKeyboard.entitlements
 
-  # ---- 分けたアプリ（App Store 向けの準備。まだ配布しない） ----
-  # どれも上の Capsulets と同じソースから作る。入れるのは、そのアプリが使う capsulet のフォルダだけ。
-  # 位置情報の許可・裏での実行・App Group は、それを使うアプリにだけ付ける。
-  # ビルドのときの印（SWIFT_ACTIVE_COMPILATION_CONDITIONS）:
-  #   CAPSULETS_LITE  タブに並べる capsulet を減らす（Sources/App/Capsulet.swift の CapsuletRegistry）
-  #   NO_APP_GROUP    App Group を持たない。保存先はアプリの中の UserDefaults にし、足あとの保存先の移し替えもしない
+  # ---- Split-out apps (preparation for the App Store; not distributed yet) ----
+  # All are built from the same sources as Capsulets above. Only the folders of the capsulets the app uses are included.
+  # The location permission, background execution, and App Group are attached only to apps that use them.
+  # Build markers (SWIFT_ACTIVE_COMPILATION_CONDITIONS):
+  #   CAPSULETS_LITE  reduce the capsulets laid out in the tabs (CapsuletRegistry in Sources/App/Capsulet.swift)
+  #   NO_APP_GROUP    have no App Group. Save to UserDefaults inside the app, and skip moving Ashiato's store
 
-  # Capsulets の小さな道具版。キーボードと足あとを外し、今はごはんくじだけ（タブが 1 つなら、タブは出さない）
+  # The small-utilities edition of Capsulets. Without the keyboard and Ashiato, currently only Gohan Kuji (with a single tab, no tabs are shown)
   CapsuletsLite:
     type: application
     platform: iOS
@@ -111,7 +111,7 @@ targets:
         # The project-wide "1" above did not take effect for this target (the archive built for iPhone and iPad), so pin it here.
         # iPad support makes App Store Connect require all four orientations (iPad multitasking), so pin iPhone only here
         TARGETED_DEVICE_FAMILY: "1"
-        # 暗号を使っていない（輸出規制の申告。App Store Connect の質問を省ける）
+        # Uses no encryption (the export-compliance declaration. It lets us skip the App Store Connect question)
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
@@ -148,7 +148,7 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-  # キーボードのアプリに入れるキーボード本体。中身は CapsuletsKeyboard と同じ
+  # The keyboard itself that goes into the keyboard app. The content is the same as CapsuletsKeyboard
   KeyboardAppExtension:
     type: app-extension
     platform: iOS
@@ -200,7 +200,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
         GENERATE_INFOPLIST_FILE: YES
-        # 位置情報の許可の説明と、裏での位置の記録
+        # Explanation of the location permission, and background location recording
         INFOPLIST_FILE: Apps/LocationLogApp/Info.plist
         # Keep the base name alphanumeric (the Japanese name is in ja.lproj/InfoPlist.strings)
         INFOPLIST_KEY_CFBundleDisplayName: Wherebook
@@ -212,14 +212,14 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-  # ---- ここから下はテスト用（配布する IPA には入らない） ----
+  # ---- Below here is for tests (not included in the distributed IPA) ----
 
-  # キーボードの画面とロジックを、ふつうのアプリの中に置いたもの。テストはこのアプリに対して行う
+  # The keyboard screen and logic placed inside an ordinary app. Tests are run against this app
   KeyboardTestHost:
     type: application
     platform: iOS
     sources:
-      # キーボード拡張機能の Info.plist は使わない（使うと、iOS がこのアプリを拡張機能として扱う）
+      # Do not use the keyboard extension's Info.plist (if used, iOS would treat this app as an extension)
       - path: Keyboard
         excludes: [Info.plist]
       - Shared
@@ -230,12 +230,12 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardTestHost
-        # 空にしておかないと、XcodeGen がソースの中の Info.plist（キーボード拡張機能のもの）を使う
+        # Leave it empty, or XcodeGen would use the Info.plist in the sources (the keyboard extension's)
         INFOPLIST_FILE: ""
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 
-  # ロジックのテスト（画面を使わない）
+  # Logic tests (no screen)
   KeyboardUnitTests:
     type: bundle.unit-test
     platform: iOS
@@ -248,7 +248,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUnitTests
         GENERATE_INFOPLIST_FILE: YES
 
-  # 画面を実際に操作するテスト（XCUITest）
+  # Tests that actually operate the screen (XCUITest)
   KeyboardUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -261,8 +261,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUITests
         GENERATE_INFOPLIST_FILE: YES
 
-  # アプリ本体の画面とロジックを、キーボード拡張機能なしで置いたもの（Capsulets.app とは別の、テスト用のアプリ）。
-  # 変換エンジンを使わないので、ビルドが速い。起動のしかた（@main）だけはテスト用のものに差し替える
+  # The app's own screens and logic placed without the keyboard extension (a test app separate from Capsulets.app).
+  # It does not use the conversion engine, so building is fast. Only the launch mechanism (@main) is swapped for the test one
   AppTestHost:
     type: application
     platform: iOS
@@ -274,12 +274,12 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppTestHost
-        # キーボードのログ（App Group のファイル）を読み書きできるよう、テスト用の App Group を付ける
+        # Attach a test App Group so the keyboard log (a file in the App Group) can be read and written
         CODE_SIGN_ENTITLEMENTS: Tests/Entitlements/AppTestHost.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 
-  # アプリ本体のロジックのテスト（足あと・ごはんくじ・設定の保存など）
+  # Tests of the app's own logic (Ashiato, Gohan Kuji, saving settings, and so on)
   AppUnitTests:
     type: bundle.unit-test
     platform: iOS
@@ -292,7 +292,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppUnitTests
         GENERATE_INFOPLIST_FILE: YES
 
-  # アプリ本体の画面を操作するテスト（ごはんくじ・キーボードの設定・定型文・ログ）
+  # Tests that operate the app's own screens (Gohan Kuji, keyboard settings, snippets, log)
   AppUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -306,8 +306,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 
 
-  # 分けたアプリを、そのまま起動して確かめるテスト（毎晩・手動のスイート standalone-ui だけで動かす）。
-  # 起動するアプリはテストのターゲットが決める（XCUIApplication()）ので、Bundle ID をテストに書かない
+  # Tests that launch the split-out apps as they are and check them (run only in the nightly and manual suite standalone-ui).
+  # The app that launches is decided by the test's target (XCUIApplication()), so no Bundle ID is written in the tests
   CapsuletsLiteUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -345,8 +345,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 
 
-  # 本物のキーボード拡張機能を、Capsulets の試し打ちの欄で使うテスト（毎晩・手動のスイート extension-e2e だけ）。
-  # 起動するのは配布するものと同じ Capsulets（拡張機能入り）。キーボードの有効化は run-tests.sh がシミュレータの設定に書く
+  # Tests that use the real keyboard extension in Capsulets' test-typing field (only the nightly and manual suite extension-e2e).
+  # What launches is the same Capsulets as distributed (with the extension). run-tests.sh writes the keyboard enabling into the simulator settings
   KeyboardExtensionE2ETests:
     type: bundle.ui-testing
     platform: iOS
@@ -359,7 +359,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.KeyboardExtensionE2ETests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  # 分けたアプリをまとめてビルドする（build.yml で、壊れていないかを確かめるためだけに使う。配布はしない）
+  # Build the split-out apps together (used in build.yml only to check they are not broken. Not distributed)
   StandaloneApps:
     build:
       targets:
@@ -381,7 +381,7 @@ schemes:
     archive:
       config: Release
 
-  # テストはすべてこのスキームで動かす。どのテストを動かすかは .github/scripts/run-tests.sh のスイートで選ぶ
+  # All tests run with this scheme. Which tests run is chosen by the suites in .github/scripts/run-tests.sh
   Tests:
     build:
       targets:
@@ -398,7 +398,7 @@ schemes:
         - KeyboardUITests
         - AppUITests
 
-  # 分けたアプリの起動のテスト。PR で動かす Tests スキームのビルドを重くしないよう、別のスキームにする
+  # The launch test for the split-out apps. A separate scheme so the Tests scheme that runs on PRs does not get heavier to build
   StandaloneTests:
     build:
       targets:
@@ -411,7 +411,7 @@ schemes:
         - CapsuletsLiteUITests
         - LocationLogAppUITests
 
-  # キーボードのアプリは変換エンジン入りの拡張機能を含むので、ビルドの時間を分けて測れるよう別のスキームにする
+  # The keyboard app includes an extension with the conversion engine, so use a separate scheme so build times can be measured separately
   KeyboardAppTests:
     build:
       targets:
@@ -421,7 +421,7 @@ schemes:
       targets:
         - KeyboardAppUITests
 
-  # 本物のキーボード拡張機能のテスト
+  # Tests of the real keyboard extension
   ExtensionE2E:
     build:
       targets:

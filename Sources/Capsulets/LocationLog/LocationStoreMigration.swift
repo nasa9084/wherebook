@@ -1,58 +1,58 @@
 import Foundation
 import SwiftData
 
-/// 足あとの記録の保存先を、App Group（キーボードと共有する場所）からアプリだけの場所（Application Support）へ移す。
+/// Move the location log store from the App Group (the place shared with the keyboard) to an app-only place (Application Support).
 ///
-/// 以前は保存先を指定せずに ModelContainer を作っていたので、App Group を持つこのアプリでは
-/// SwiftData が App Group の中（`Library/Application Support/default.store`）に記録を置いていた。
-/// App Group はキーボード（フルアクセスあり・外部の変換エンジン入り）からも読めるので、位置の履歴はそこに置かない。
+/// Earlier, the ModelContainer was created without specifying a store, so in this app, which has an App Group,
+/// SwiftData placed the records inside the App Group (`Library/Application Support/default.store`).
+/// The App Group can also be read from the keyboard (which has Full Access and includes an external conversion engine), so location history is not kept there.
 ///
-/// 移し方は「どの保存先も開く前に、ファイルをそのまま写す」を選んだ。
-/// - この記録を開くのはアプリ本体だけ（キーボードには LocationPoint などのコードが入っていない）で、
-///   移すのは LocationStore が保存先を開く前なので、写している間に書き込むものがない。
-///   この状態なら、本体・-wal・-shm の 3 つを写せば、そのまま同じ中身になる
-/// - Core Data の replacePersistentStore を使うには、SwiftData の型から Core Data のモデルを作り直す必要があり、
-///   SwiftData が保存先に書く情報と食い違わないかを実機なしで確かめられない
-/// - どちらの方法でも、写したものを SwiftData で実際に開いて件数を数えて確かめるので、写し方の正しさはそこで分かる
+/// For how to move it, I chose "copy the files as they are before opening any store".
+/// - Only the app itself opens these records (the keyboard has no code like LocationPoint),
+///   and the move happens before LocationStore opens the store, so nothing writes while copying.
+///   In this state, copying the three files (main, -wal, -shm) gives identical contents
+/// - Using Core Data's replacePersistentStore would require rebuilding a Core Data model from the SwiftData types,
+///   and without a real device we cannot check that it matches the information SwiftData writes to the store
+/// - Either way, we actually open the copy with SwiftData and count the records to verify, so the correctness of the copy shows up there
 ///
-/// 途中で止まっても（裏で起こされたときは、いつ終了されてもおかしくない）記録を失わないよう、次の順に進める。
-/// 1. 新しい場所に、元の 3 つのファイルを写す（元のファイルには何もしない）
-/// 2. 写したものを開いて点と滞在を数え、元の保存先も開いて数える。写した方が少なければやめる
-/// 3. 新しい場所に「移し終えた」印（ready）を書く。ここから先は新しい場所だけを使う
-/// 4. App Group に残った元のファイルを消す
-/// 印がないまま新しい場所にファイルがあるときは、途中で止まったものなので消して 1 からやり直す。
-/// 印があるのに元のファイルが残っているときは、4 の前に止まったか、古い版のアプリで記録したものなので、
-/// 新しい場所にない記録だけを足してから消す。うまくいかなかったときは、元の保存先をそのまま使い、次の起動でやり直す。
+/// So that no records are lost even if it stops midway (when woken in the background, it could be terminated at any time), proceed in this order.
+/// 1. Copy the original three files to the new location (do nothing to the originals)
+/// 2. Open the copy and count points and stays, and open the original store and count it too. If the copy has fewer, abort
+/// 3. Write a "move finished" marker (ready) in the new location. From here on, use only the new location
+/// 4. Delete the original files left in the App Group
+/// If files exist in the new location without the marker, they are leftovers from an interruption, so delete them and start over from 1.
+/// If the marker exists but the original files remain, either it stopped before step 4 or an older version of the app recorded them,
+/// so add only the records not in the new location and then delete them. If it did not go well, keep using the original store as it is and retry on the next launch
 @MainActor
 enum LocationStoreMigration {
     static let schema = Schema([LocationPoint.self, StayVisit.self])
 
-    /// 点と滞在の件数
+    /// Counts of points and stays
     struct Counts: Equatable {
         var points: Int
         var visits: Int
     }
 
-    /// 元の保存先（App Group の中）が見つかったか
+    /// Whether the original store (inside the App Group) was found
     enum OldStore: Equatable {
         case exists(URL)
         case absent
-        /// App Group の場所が分からず、元の保存先があるかないか言い切れない
+        /// The App Group location is unknown, so we cannot say whether the original store exists
         case unknown
     }
 
     enum Plan: Equatable {
-        /// 新しい場所を使う（移し終えている、または初めて使う）
+        /// Use the new location (the move is finished, or this is the first use)
         case useNew
-        /// 元の保存先から移す
+        /// Move from the original store
         case migrate(URL)
-        /// 移し終えたあとに元の保存先が残っている。新しい場所にない分を足してから消す
+        /// The original store remains after the move finished. Add what is not in the new location, then delete it
         case cleanUpOld(URL)
-        /// 元の保存先がどこか分からないので、今までどおりの場所を使う
+        /// We do not know where the original store is, so keep using the same location as before
         case useDefault
     }
 
-    /// 移し終えていないときの理由（設定の画面に出す）。場所やファイルの名前は入れない
+    /// The reason when the move is not finished (shown on the settings screen). Does not include place or file names
     enum Status: Equatable {
         case copyFailed(String)
         case openCopyFailed(String)
@@ -94,10 +94,10 @@ enum LocationStoreMigration {
         let status: Status?
     }
 
-    // MARK: - 場所
+    // MARK: - Locations
 
-    /// アプリだけの場所。Application Support の直下ではなく専用のフォルダに置く
-    /// （直下の default.store は、App Group を付ける前の版の記録として SwiftData が扱う名前なので、ぶつけない）
+    /// The app-only location. Placed in a dedicated folder, not directly under Application Support
+    /// (default.store directly under it is the name SwiftData treats as the records from before the App Group was attached, so do not collide with it)
     static var newDirectory: URL {
         URL.applicationSupportDirectory.appending(path: "LocationLog", directoryHint: .isDirectory)
     }
@@ -106,19 +106,19 @@ enum LocationStoreMigration {
         newDirectory.appending(path: "default.store", directoryHint: .notDirectory)
     }
 
-    /// 移し終えた（または初めて作った）ことを示す印
+    /// The marker that shows the move finished (or was created for the first time)
     static var readyMarkerURL: URL {
         newDirectory.appending(path: "ready", directoryHint: .notDirectory)
     }
 
-    /// SQLite の保存先は、本体・-wal・-shm の 3 つで 1 組。いつも 3 つを一緒に扱う
+    /// An SQLite store is a set of three files: main, -wal, -shm. Always handle all three together
     nonisolated static func storeFiles(for url: URL) -> [URL] {
         let directory = url.deletingLastPathComponent()
         let name = url.lastPathComponent
         return [url, directory.appending(path: name + "-wal"), directory.appending(path: name + "-shm")]
     }
 
-    /// url が directory の中にあるか。iOS のパスは /private/var と /var の 2 通りで出てくるので、そろえて比べる
+    /// Whether url is inside directory. iOS paths appear in two forms, /private/var and /var, so normalize them before comparing
     nonisolated static func isInside(_ url: URL, directory: URL) -> Bool {
         func normalized(_ path: String) -> String {
             var path = path
@@ -134,10 +134,10 @@ enum LocationStoreMigration {
         return normalized(url.path).hasPrefix(base + "/")
     }
 
-    /// 元の保存先を探す。
-    /// Apple の開発者フォーラムにある実機のログでは `<App Group>/Library/Application Support/default.store`。
-    /// それを決め打ちにせず、以前と同じ作り方の ModelConfiguration が指す場所もあわせて見る
-    /// （どちらも App Group の中にあるものだけを候補にする）
+    /// Find the original store.
+    /// In a real device log on Apple's developer forums it is `<App Group>/Library/Application Support/default.store`.
+    /// Rather than hardcoding that, also look at the location a ModelConfiguration built the same way as before points to
+    /// (only candidates inside the App Group are considered)
     nonisolated static func locateOldStore(
         groupURL: URL?, configuredURL: URL, fileExists: (URL) -> Bool
     ) -> OldStore {
@@ -154,40 +154,40 @@ enum LocationStoreMigration {
         if let existing = candidates.first(where: fileExists) {
             return .exists(existing)
         }
-        // 以前と同じ作り方の場所が App Group の中を指していて、そこに無いなら、元の記録は無い（初めて使う）
+        // If the location built the same way as before points inside the App Group and nothing is there, there is no original record (first use)
         return isInside(configuredURL, directory: groupURL) ? .absent : .unknown
     }
 
-    /// 今の状態からやることを決める。newReady は「印があり、新しい保存先のファイルもある」
+    /// Decide what to do from the current state. newReady means "the marker exists and the new store's file exists too"
     nonisolated static func plan(old: OldStore, newReady: Bool) -> Plan {
         switch (old, newReady) {
         case (.exists(let url), true): .cleanUpOld(url)
         case (.exists(let url), false): .migrate(url)
         case (.absent, _): .useNew
-        // 移し終えた印があれば、元の場所が分からなくても新しい場所を使う（元の場所へはもう書かない）
+        // If the move-finished marker exists, use the new location even if the original location is unknown (never write to the original again)
         case (.unknown, true): .useNew
         case (.unknown, false): .useDefault
         }
     }
 
-    /// 写したものに、元の記録が全部入っているとみなせるか
+    /// Whether the copy can be considered to contain all of the original records
     nonisolated static func isVerified(old: Counts, new: Counts) -> Bool {
         new.points >= old.points && new.visits >= old.visits
     }
 
-    /// エラーの種類だけを短く表す（メッセージにはファイルのパスが入ることがあるので使わない）
+    /// Express only the kind of error, briefly (messages can contain file paths, so do not use them)
     nonisolated static func errorCode(_ error: Error) -> String {
         let error = error as NSError
         return "\(error.domain) \(error.code)"
     }
 
-    // MARK: - 開く
+    // MARK: - Opening
 
-    /// 保存先を決めて開く。LocationStore が最初に 1 回だけ呼ぶ（ほかに保存先を開いているものがない状態で）
+    /// Decide the store and open it. LocationStore calls this only once at the start (while nothing else has the store open)
     static func openContainer() -> Opened {
         let fileManager = FileManager.default
         let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)
-        // 以前の版と同じ作り方（場所を指定しない）。ファイルは作らず、指す場所を知るためだけに使う
+        // Built the same way as in earlier versions (no location specified). It creates no files and is used only to learn where it points
         let configuredURL = ModelConfiguration(schema: schema).url
         let old = locateOldStore(groupURL: groupURL, configuredURL: configuredURL) {
             fileManager.fileExists(atPath: $0.path)
@@ -218,8 +218,8 @@ enum LocationStoreMigration {
         }
     }
 
-    /// 移し替えをせずに、アプリだけの場所を開く（App Group を持たない、分けたアプリで使う）。
-    /// App Group が無いと元の保存先を探せず、openContainer() では前の版の場所（useDefault）を開いてしまうので、こちらを使う
+    /// Open the app-only location without moving (used by the split-out apps, which have no App Group).
+    /// Without an App Group the original store cannot be found, and openContainer() would open the earlier version's location (useDefault), so use this instead
     static func openWithoutMigration() -> Opened {
         do {
             return Opened(container: try openNew(), status: nil)
@@ -240,12 +240,12 @@ enum LocationStoreMigration {
         )
     }
 
-    /// 新しい場所を開く。初めて使うときはここで作られる
+    /// Open the new location. When used for the first time it is created here
     private static func openNew() throws -> ModelContainer {
         try FileManager.default.createDirectory(at: newDirectory, withIntermediateDirectories: true)
         let container = try container(at: newStoreURL)
         if !FileManager.default.fileExists(atPath: readyMarkerURL.path) {
-            // 書けなくても困らない（次の起動で、元の記録が無ければまたここに来る）
+            // It is fine if it cannot be written (on the next launch, if there is no original record, we come here again)
             try? writeReadyMarker()
         }
         return container
@@ -262,9 +262,9 @@ enum LocationStoreMigration {
         return Opened(container: container, status: status)
     }
 
-    /// うまくいかなかったときは、元の保存先をこの起動の間そのまま使う
+    /// If it did not go well, keep using the original store as it is for this launch
     private static func fallBack(to oldURL: URL, _ status: Status) -> Opened {
-        // 途中まで写したものは使わない。消せなくても、印が無いので次の起動で消してやり直す
+        // Do not use a partial copy. Even if it cannot be deleted, there is no marker, so it is deleted and redone on the next launch
         try? FileManager.default.removeItem(at: newDirectory)
         do {
             return Opened(container: try container(at: oldURL), status: status)
@@ -275,7 +275,7 @@ enum LocationStoreMigration {
 
     private static func migrate(from oldURL: URL) -> Opened {
         let fileManager = FileManager.default
-        // 1. 写す。前回途中で止まった分（印が無いので、まだ一度も使っていない）は消してから写し直す
+        // 1. Copy. Anything left from a previous interruption (it has no marker, so it has never been used) is deleted and copied again
         do {
             if fileManager.fileExists(atPath: newDirectory.path) {
                 try fileManager.removeItem(at: newDirectory)
@@ -284,17 +284,17 @@ enum LocationStoreMigration {
             for (source, destination) in zip(storeFiles(for: oldURL), storeFiles(for: newStoreURL))
             where fileManager.fileExists(atPath: source.path) {
                 try fileManager.copyItem(at: source, to: destination)
-                // 電源が落ちても、印だけが残って中身が欠けることがないよう、写した中身をディスクに書き切る
+                // Write the copied contents fully to disk so that if power is lost, only the marker is not left with missing contents
                 let handle = try FileHandle(forUpdating: destination)
                 defer { try? handle.close() }
                 try handle.synchronize()
             }
         } catch {
-            // ロック中で元のファイルを読めないときもここに来る。「元の記録が無い」とは扱わない
+            // This also lands here when the device is locked and the original files cannot be read. Do not treat it as "there is no original record"
             return fallBack(to: oldURL, .copyFailed(errorCode(error)))
         }
 
-        // 2. 写したものと元を、それぞれ開いて数える
+        // 2. Open the copy and the original, and count each
         let newContainer: ModelContainer
         let newCounts: Counts
         do {
@@ -305,7 +305,7 @@ enum LocationStoreMigration {
         }
         let oldCounts: Counts
         do {
-            // 元の保存先は数えるだけで、保存はしない
+            // The original store is only counted, not saved
             oldCounts = try autoreleasepool {
                 let oldContainer = try container(at: oldURL)
                 return try counts(in: oldContainer)
@@ -317,15 +317,15 @@ enum LocationStoreMigration {
             return fallBack(to: oldURL, .countMismatch(old: oldCounts, new: newCounts))
         }
 
-        // 3. 印を書く。書けなかったら新しい場所は使わない（印の無い新しい場所は、次の起動で写し直すときに消えるので、
-        //    そこに記録すると失われる）
+        // 3. Write the marker. If it cannot be written, do not use the new location (a new location without a marker is deleted when copying again on the next launch,
+        //    so records made there would be lost)
         do {
             try writeReadyMarker()
         } catch {
             return fallBack(to: oldURL, .markFailed(errorCode(error)))
         }
 
-        // 4. 元のファイルを消す。消せなくても、次の起動で残りとして片付ける
+        // 4. Delete the original files. Even if they cannot be deleted, they are cleaned up as leftovers on the next launch
         do {
             try removeStoreFiles(at: oldURL)
         } catch {
@@ -334,14 +334,14 @@ enum LocationStoreMigration {
         return Opened(container: newContainer, status: nil)
     }
 
-    /// 移し終えたあとに残っていた元の記録を、新しい場所にない分だけ足してから消す。
-    /// ふつうは 4 の前に止まった残りなので足すものは無いが、古い版のアプリを入れ直して記録した分があっても失わない
+    /// Add only the original records left after the move finished that are not in the new location, then delete them.
+    /// Normally these are leftovers from stopping before step 4, so there is nothing to add, but even if an older version of the app reinstalled recorded something, it is not lost
     private static func cleanUp(_ oldURL: URL) -> Opened {
         let newContainer: ModelContainer
         do {
             newContainer = try container(at: newStoreURL)
         } catch {
-            // 移し終えたあとは、元の場所へは書かない（書くと記録が 2 か所に分かれる）
+            // After the move finished, never write to the original location (doing so would split the records across two places)
             return inMemory(.openFailed(errorCode(error)))
         }
         do {
@@ -359,9 +359,9 @@ enum LocationStoreMigration {
         }
     }
 
-    /// 元の保存先の 3 つのファイルだけを消す（App Group にあるほかのもの、キーボードの設定などには触らない）。
-    /// -wal・-shm を先に、本体を最後に消す。途中で止まっても本体が残るので、次の起動で「残り」として見つけて消し直せる
-    /// （本体だけ先に消えると、記録の入った -wal が誰にも見つけられないまま残る）
+    /// Delete only the three files of the original store (do not touch anything else in the App Group, such as the keyboard's settings).
+    /// Delete -wal and -shm first and the main file last. Even if it stops midway the main file remains, so the next launch can find it as a "leftover" and delete again
+    /// (if only the main file were deleted first, the -wal holding records would be left behind with nobody able to find it)
     private static func removeStoreFiles(at url: URL) throws {
         let fileManager = FileManager.default
         for file in storeFiles(for: url).reversed() where fileManager.fileExists(atPath: file.path) {

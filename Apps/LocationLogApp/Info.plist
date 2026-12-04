@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- 足あと（位置の記録）。アプリを閉じている間も記録する。文言は Supporting/Info.plist（Capsulets）と同じにしておく -->
+	<!-- Location log (Ashiato). Records even while the app is closed. Keep the wording the same as Supporting/Info.plist (Capsulets) -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>いた場所と移動を記録して、あとから調べられるようにします。記録はこの iPhone の中だけに保存します。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

@@ -5,11 +5,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 import zlib
 
-/// 足あとの記録を 1 つのファイル（gzip で縮めた JSON）に書き出す・読み込む。
-/// 書き出し先は iOS の「ファイル」で選ぶので、Google Drive や iCloud Drive など、ファイルに出てくる場所ならどこでも置ける
+/// Write Ashiato's records out to, and read them from, a single file (JSON compressed with gzip).
+/// The destination is chosen in iOS "Files", so it can go anywhere that appears in Files, such as Google Drive or iCloud Drive
 struct LocationBackup: Codable {
     struct Point: Codable {
-        /// 1970 年からの秒
+        /// Seconds since 1970
         var t: Double
         var lat: Double
         var lon: Double
@@ -23,7 +23,7 @@ struct LocationBackup: Codable {
         var lat: Double
         var lon: Double
         var acc: Double
-        /// 以前の版が付けていた場所の名前。前に書き出したファイルを読めるよう残しているが、もう書き出さず、読み込みもしない
+        /// The name of the place that earlier versions attached. Kept so previously exported files can be read, but no longer exported or imported
         var name: String?
     }
 
@@ -44,16 +44,16 @@ struct LocationBackup: Codable {
         }
     }
 
-    /// 読み込むファイルの大きさの上限（縮めた状態）
+    /// Maximum size of a file to import (compressed)
     static let maxFileSize = 200 * 1024 * 1024
-    /// 伸ばしたあとの大きさの上限。小さなファイルが巨大に伸びるように細工されていても、ここで止める
+    /// Maximum size after decompression. Stops here even if a small file was crafted to expand hugely
     static let maxExpandedSize = 1024 * 1024 * 1024
 
-    /// 値がおかしい記録を除いたものと、除いた件数を返す。
-    /// ファイルは外（クラウドなど）に置かれるので、壊れたり書き換えられたりしていても、
-    /// おかしな値を保存してアプリが落ち続けることがないようにする
+    /// Returns the records without those with abnormal values, and the number removed.
+    /// Files are kept outside (in the cloud, for example), so even if one is corrupted or tampered with,
+    /// the app must not keep crashing from saved abnormal values
     func sanitized() -> (backup: LocationBackup, dropped: Int) {
-        // 2000 年〜2100 年
+        // The years 2000 to 2100
         func isTime(_ seconds: Double) -> Bool { seconds.isFinite && seconds > 946_684_800 && seconds < 4_102_444_800 }
         func isPlace(_ latitude: Double, _ longitude: Double) -> Bool {
             latitude.isFinite && longitude.isFinite && (-90...90).contains(latitude) && (-180...180).contains(longitude)
@@ -70,14 +70,14 @@ struct LocationBackup: Codable {
         return (result, points.count - result.points.count + visits.count - result.visits.count)
     }
 
-    // MARK: - ファイルの形
+    // MARK: - File format
 
     func fileData() throws -> Data {
         try Self.gzip(JSONEncoder().encode(self))
     }
 
     init(fileData: Data) throws {
-        // gzip（先頭が 1f 8b）なら伸ばす。そうでなければ、そのままの JSON として読む
+        // If it is gzip (starts with 1f 8b), decompress it. Otherwise, read it as plain JSON
         let json = fileData.starts(with: [0x1f, 0x8b]) ? try Self.gunzip(fileData) : fileData
         guard let backup = try? JSONDecoder().decode(LocationBackup.self, from: json) else {
             throw BackupError.notBackup
@@ -91,7 +91,7 @@ struct LocationBackup: Codable {
         self.visits = visits
     }
 
-    /// ほかのツール（gunzip など）でも開けるよう、ふつうの gzip の形にする
+    /// Make it ordinary gzip so other tools (such as gunzip) can open it too
     private static func gzip(_ data: Data) throws -> Data {
         let deflated = try (data as NSData).compressed(using: .zlib) as Data
         var result = Data([0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0x03])
@@ -104,11 +104,11 @@ struct LocationBackup: Codable {
         return result
     }
 
-    /// このアプリが書き出した gzip（追加のヘッダなし）を伸ばす
+    /// Decompress gzip written by this app (without extra headers)
     private static func gunzip(_ data: Data) throws -> Data {
         guard data.count > 18, data[data.startIndex + 3] == 0 else { throw BackupError.notBackup }
         let body = Data(data.dropFirst(10).dropLast(8))
-        // 少しずつ伸ばして、上限を超えたらやめる
+        // Decompress bit by bit, and stop when the limit is exceeded
         var offset = 0
         let filter = try InputFilter(.decompress, using: .zlib) { (length: Int) -> Data? in
             guard offset < body.count else { return nil }
@@ -125,14 +125,14 @@ struct LocationBackup: Codable {
         } catch let error as BackupError {
             throw error
         } catch {
-            // 壊れている・途中で切れている。iOS の英語のエラー文ではなく、このアプリの言葉で伝える
+            // Corrupted or truncated. Tell the user in this app's words rather than iOS's English error message
             throw BackupError.notBackup
         }
         return result
     }
 }
 
-/// 「ファイル」に書き出すための入れ物
+/// A container for exporting to "Files"
 struct LocationBackupDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.gzip, .json]
 
@@ -152,13 +152,13 @@ struct LocationBackupDocument: FileDocument {
 }
 
 extension LocationStore {
-    /// すべての記録をバックアップの形にする
+    /// Turn all records into the backup form
     func makeBackup() throws -> LocationBackup {
         try LocationBackup.make(from: modelContext)
     }
 
-    /// バックアップの中身を、いまの記録に足す。すでにある点・滞在（時刻が同じもの）は足さない。
-    /// 足した件数を返す
+    /// Add the contents of a backup to the current records. Points and stays that already exist (with the same time) are not added.
+    /// Returns the number added
     func merge(_ backup: LocationBackup) throws -> (points: Int, visits: Int) {
         let added = try LocationBackup.insertMissing(backup, into: modelContext)
         try modelContext.save()
@@ -167,8 +167,8 @@ extension LocationStore {
 }
 
 extension LocationBackup {
-    /// 保存先の記録をすべてバックアップの形にする（保存先を移すときにも使う）。
-    /// 読めなかったときは空として扱わず、throw する
+    /// Turn all records in the store into the backup form (also used when moving the store).
+    /// If they could not be read, throw instead of treating them as empty
     @MainActor
     static func make(from context: ModelContext) throws -> LocationBackup {
         let points = try context.fetch(FetchDescriptor<LocationPoint>(sortBy: [SortDescriptor(\.timestamp)]))
@@ -181,7 +181,7 @@ extension LocationBackup {
                     acc: $0.accuracy, bg: $0.recordedInBackground
                 )
             },
-            // 場所の名前は使わなくなったので書き出さない（name は前に書き出したファイルを読むために残している）
+            // The place name is no longer used, so it is not exported (name is kept to read previously exported files)
             visits: visits.map {
                 LocationBackup.Visit(
                     arrival: $0.arrival.timeIntervalSince1970, departure: $0.departure?.timeIntervalSince1970,
@@ -191,7 +191,7 @@ extension LocationBackup {
         )
     }
 
-    /// 保存先にない点・滞在（時刻が同じものはあるとみなす）だけを足す。保存はしない。足した件数を返す
+    /// Add only the points and stays not in the store (those with the same time are considered present). Does not save. Returns the number added
     @MainActor
     static func insertMissing(_ backup: LocationBackup, into context: ModelContext) throws -> (points: Int, visits: Int) {
         let existingPoints = try context.fetch(FetchDescriptor<LocationPoint>())
@@ -208,7 +208,7 @@ extension LocationBackup {
         let existingVisits = try context.fetch(FetchDescriptor<StayVisit>())
         var visitKeys = Set(existingVisits.map { timeKey($0.arrival.timeIntervalSince1970) })
         var addedVisits = 0
-        // 前に書き出したファイルに入っている場所の名前（name）は、使わないので読み込まない
+        // The place name (name) in a previously exported file is not used, so it is not imported
         for visit in backup.visits where visitKeys.insert(timeKey(visit.arrival)).inserted {
             context.insert(StayVisit(
                 arrival: Date(timeIntervalSince1970: visit.arrival),
@@ -220,8 +220,8 @@ extension LocationBackup {
         return (addedPoints, addedVisits)
     }
 
-    /// 時刻はミリ秒に丸めて比べる（保存と書き出しでごくわずかにずれることがあるため）
-    /// 数でない値や大きすぎる値（壊れた記録）を Int64 にすると落ちるので、範囲に収めてから変える
+    /// Compare times rounded to milliseconds (saving and exporting can differ very slightly)
+    /// Converting a non-numeric or too-large value (a corrupted record) to Int64 crashes, so convert after clamping it into range
     static func timeKey(_ seconds: Double) -> Int64 {
         let milliseconds = (seconds * 1000).rounded()
         guard milliseconds.isFinite else { return 0 }

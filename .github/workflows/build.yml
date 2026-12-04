@@ -3,15 +3,15 @@ name: Build IPA for SideStore
 on:
   push:
     branches: [main]
-  # PR では build ジョブだけが動く（ビルドできるかを確かめるだけ。publish ジョブは main だけ）
+  # On PRs only the build job runs (it just checks that the build works; the publish job runs on main only)
   pull_request:
   workflow_dispatch:
 
-# 既定では何の権限も渡さない。必要なジョブにだけ、必要な権限を付ける
+# Grant no permissions by default. Give only the needed permissions to the jobs that need them
 permissions: {}
 
 concurrency:
-  # main のビルドは今までどおり 1 つずつ順に動かす。PR のビルドは、main の配布を待たせないよう別の列にする
+  # Builds on main run one at a time, in order, as before. PR builds use a separate queue so they do not delay main's distribution
   group: build-${{ github.ref }}
   cancel-in-progress: false
 
@@ -22,8 +22,8 @@ env:
   MARKETING_VERSION: "1.0"
 
 jobs:
-  # ビルドでは、外から取ってきたコード（変換エンジンなどの依存、XcodeGen）が動く。
-  # それらがリリースを書き換えられないよう、このジョブには読み取りの権限しか渡さず、トークンも残さない
+  # The build runs code fetched from outside (dependencies such as the conversion engine, and XcodeGen).
+  # So that it cannot tamper with releases, this job gets read-only permissions and no persisted token
   build:
     runs-on: xcode-27
     permissions:
@@ -33,8 +33,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # iPhone Duo の内側の画面いっぱいに出すには、新しい SDK（Xcode 27.1 以降）でビルドする必要がある。
-      # ランナーに入っている中で一番新しい Xcode を使う
+      # To fill the inner screen of the iPhone Duo, the app must be built with a new SDK (Xcode 27.1 or later).
+      # Use the newest Xcode installed on the runner
       - name: Select newest Xcode
         run: |
           ls -d /Applications/Xcode*.app
@@ -42,7 +42,7 @@ jobs:
           echo "Using $newest"
           sudo xcode-select -s "$newest/Contents/Developer"
 
-      # 版を決めて取ってきて、中身が想定どおりか（ハッシュ）を確かめてから使う
+      # Download a pinned version and verify its contents against the expected hash before using it
       - name: Install XcodeGen
         env:
           XCODEGEN_VERSION: "2.48.0"
@@ -76,11 +76,11 @@ jobs:
             build
 
       - name: Ad-hoc sign with entitlements
-        # 未署名だと SideStore が App Group を使うことを読み取れないので、
-        # 証明書なし（ad-hoc）で entitlements だけ埋め込んでおく。SideStore が本署名し直す。
+        # Unsigned, SideStore cannot read that the app uses an App Group,
+        # so embed only the entitlements with no certificate (ad-hoc). SideStore re-signs it for real.
         run: |
           APP="build/Build/Products/Release-iphoneos/$APP_NAME.app"
-          # 中の拡張機能から先に署名する
+          # Sign the inner extensions first
           codesign -f -s - --entitlements Entitlements/CapsuletsKeyboard.entitlements "$APP/PlugIns/CapsuletsKeyboard.appex"
           codesign -f -s - --entitlements Entitlements/Capsulets.entitlements "$APP"
           codesign -d --entitlements - "$APP/PlugIns/CapsuletsKeyboard.appex"
@@ -99,9 +99,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # 分けたアプリ（App Store 向けに準備中。まだ配布しない）が壊れていないかを、ビルドして確かめる。
-      # Capsulets の IPA を作って渡したあとに行い、できたものは IPA にもリリースにも入れない。
-      # 同じ derivedDataPath・同じ設定でビルドするので、変換エンジンなどは上のビルドの分をそのまま使う
+      # Build and check that the split-out apps (being prepared for the App Store; not distributed yet) are not broken.
+      # Do this after producing and handing over the Capsulets IPA; what it produces goes into neither the IPA nor the release.
+      # Built with the same derivedDataPath and settings, so the conversion engine and the rest are reused from the build above
       - name: Build standalone apps (unsigned, not published)
         run: |
           start=$SECONDS
@@ -120,7 +120,7 @@ jobs:
             build
           echo "- 分けたアプリのビルド: $((SECONDS - start)) 秒" >> "$GITHUB_STEP_SUMMARY"
 
-      # 分けたアプリに、そのアプリが使う許可や設定だけが入っているかを確かめる
+      # Check that each split-out app contains only the permissions and settings it uses
       - name: Check standalone apps
         run: |
           P=build/Build/Products/Release-iphoneos
@@ -141,14 +141,14 @@ jobs:
           for app in CapsuletsLite.app KeyboardApp.app LocationLogApp.app; do
             expect "$app ITSAppUsesNonExemptEncryption" "$(get "$app" ITSAppUsesNonExemptEncryption)" false
           done
-          # 位置情報は足あとのアプリだけ
+          # Location is for the location log app only
           for app in CapsuletsLite.app KeyboardApp.app; do
             expect "$app UIBackgroundModes" "$(get "$app" UIBackgroundModes)" ""
             expect "$app NSLocationWhenInUseUsageDescription" "$(get "$app" NSLocationWhenInUseUsageDescription)" ""
           done
           expect "LocationLogApp UIBackgroundModes" "$(get LocationLogApp.app UIBackgroundModes:0)" location
           [ -n "$(get LocationLogApp.app NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::足あとのアプリに位置情報の説明がない"; fail=1; }
-          # 拡張機能はキーボードのアプリだけ
+          # The extension is for the keyboard app only
           for app in CapsuletsLite.app LocationLogApp.app; do
             [ ! -d "$P/$app/PlugIns" ] || { echo "::error::$app に拡張機能が入っている"; fail=1; }
           done
@@ -159,10 +159,10 @@ jobs:
           done
           exit $fail
 
-  # リリースを書き込めるのはこのジョブだけ。リポジトリのコードも外のコードも動かさず、できた IPA を置くだけにする
+  # This is the only job that can write releases. It runs no code from the repository or from outside; it just places the built IPA
   publish:
     needs: build
-    # 配布するのは main だけ（PR や、ほかのブランチで手動で動かしたときは配布しない）
+    # Distribute only from main (never from a PR, or from a manual run on another branch)
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -172,7 +172,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       REPO: ${{ github.repository }}
       BUILD: ${{ github.run_number }}
-      # コミットの件名（手動で動かしたときは空）
+      # Commit subject (empty on a manual run)
       COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -232,7 +232,7 @@ jobs:
             }' > dist/source.json
           cat dist/source.json
 
-          # 固定タグ "source" のリリースに source.json を置き続ける
+          # Keep placing source.json on the release with the fixed tag "source"
           gh release view source >/dev/null 2>&1 || \
             gh release create source --title "SideStore source" \
               --notes "SideStoreに追加するソースURL: $BASE/source/source.json" --latest=false
