@@ -39,6 +39,13 @@ enum AppTestSetup {
         if let snippets = environment["SNIPPETS"] {
             SnippetStore.save(snippets.split(separator: "|").map { Snippet(text: String($0)) })
         }
+        // USER_DICTIONARY: ユーザー辞書の単語（「表記=よみ」を | 区切り）
+        if let words = environment["USER_DICTIONARY"] {
+            UserDictionaryStore.save(words.split(separator: "|").compactMap { pair in
+                let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                return parts.count == 2 ? UserDictionaryEntry(word: parts[0], reading: parts[1]) : nil
+            })
+        }
         // LOG_LINES: キーボードのログに書いておく行（| 区切り）
         if let lines = environment["LOG_LINES"] {
             for line in lines.split(separator: "|") {

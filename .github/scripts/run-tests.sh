@@ -6,7 +6,7 @@
 #   app-ui      アプリ本体の画面の UI テストすべて
 #   ui          keyboard-ui と app-ui
 #   standalone-ui 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。別のスキーム StandaloneTests でビルドする
-#   extension-e2e-touch / extension-e2e-flick  extension-e2e のうち、押せる範囲のテスト / 隣のキーまでのフリックのテストだけ
+#   extension-e2e-touch / extension-e2e-flick / extension-e2e-dictionary  extension-e2e のうち、押せる範囲のテスト / 隣のキーまでのフリックのテスト / ユーザー辞書のテストだけ
 #   extension-e2e 本物のキーボード拡張機能を Capsulets の欄で使う（スキーム ExtensionE2E）。シミュレータの設定でキーボードを有効にしてから動かす
 #   all         unit と ui と standalone-ui と extension-e2e
 # ビルドは最初に 1 回だけ行い（build-for-testing）、選んだスイートをまとめて test-without-building で動かす
@@ -17,7 +17,7 @@ for name in "$@"; do
   case "$name" in
     ui) suites+=(keyboard-ui app-ui) ;;
     all) suites+=(unit keyboard-ui app-ui standalone-ui extension-e2e) ;;
-    unit | smoke | keyboard-ui | app-ui | standalone-ui | extension-e2e | extension-e2e-touch | extension-e2e-flick) suites+=("$name") ;;
+    unit | smoke | keyboard-ui | app-ui | standalone-ui | extension-e2e | extension-e2e-touch | extension-e2e-flick | extension-e2e-dictionary) suites+=("$name") ;;
     *) echo "知らないスイート: $name" >&2; exit 2 ;;
   esac
 done
@@ -34,6 +34,7 @@ only_testing() {
     extension-e2e) echo "-only-testing:KeyboardExtensionE2ETests" ;;
     extension-e2e-touch) echo "-only-testing:KeyboardExtensionE2ETests/KeyboardExtensionE2ETests" ;;
     extension-e2e-flick) echo "-only-testing:KeyboardExtensionE2ETests/KeyboardExtensionFlickE2ETests" ;;
+    extension-e2e-dictionary) echo "-only-testing:KeyboardExtensionE2ETests/KeyboardExtensionUserDictionaryE2ETests" ;;
     class:*) echo "-only-testing:${1#class:}" ;;
   esac
 }

@@ -8,8 +8,8 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 | --- | --- | --- |
 | `KeyboardUnitTests` | キーボードのロジック（変換・確定・部分確定・矢印・削除・配列の切り替え・補完・絵文字の名前・定型文・設定） | `KeyboardTestHost` |
 | `KeyboardUITests` | キーボードの画面を実際にタップ・フリックする | `KeyboardTestHost` |
-| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存先の移し替え、ごはんくじのデータ、設定の保存、データの引き継ぎのファイル） | `AppTestHost` |
-| `AppUITests` | アプリ本体の画面（ごはんくじ、キーボードの設定・定型文・ログ、データの引き継ぎの入口） | `AppTestHost` |
+| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存先の移し替え、ごはんくじのデータ、設定の保存、データの引き継ぎのファイル、ユーザー辞書、変換の学習を消す手続き） | `AppTestHost` |
+| `AppUITests` | アプリ本体の画面（ごはんくじ、キーボードの設定・定型文・ログ、データの引き継ぎの入口、単語の登録、変換の学習を消す確認） | `AppTestHost` |
 | `CapsuletsLiteUITests` | CapsuletsLite が起動して、ごはんくじの画面が出る（タブなし） | `CapsuletsLite`（配布するものと同じターゲット） |
 | `LocationLogAppUITests` | 足あとのアプリが起動して画面が出る。起動しても、設定を開いても、位置情報の許可を求めない | `LocationLogApp` |
 | `KeyboardAppUITests` | キーボードのアプリが起動して、設定の画面が出る（キーボード拡張機能そのものは動かさない） | `KeyboardApp` |
@@ -63,7 +63,7 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
   - `smoke`: UI テストのうち `KeyboardSmokeUITests` と `AppSmokeUITests`（ふだんの入力の基本だけ）
   - `keyboard-ui` / `app-ui`: それぞれの UI テストすべて。`ui` は両方
   - `standalone-ui`: 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。毎晩と手動だけで動く
-  - `extension-e2e`: 本物のキーボード拡張機能のテスト。毎晩と手動だけで動く
+  - `extension-e2e`: 本物のキーボード拡張機能のテスト。毎晩と手動だけで動く。`extension-e2e-touch`（押せる範囲）・`extension-e2e-flick`（隣のキーまでのフリック）・`extension-e2e-dictionary`（ユーザー辞書）だけを動かすこともできる
   - `all` は `unit`・`ui`・`standalone-ui`・`extension-e2e`
 - ユニットテストと UI テストの各スイートは、別々の `xcodebuild test-without-building` で動かす（ビルドは 1 回だけ）
 - `keyboard-ui` と `app-ui` は、さらにテストのクラスごとに別の `xcodebuild` で動かし、失敗したクラスだけもう 1 回動かす。

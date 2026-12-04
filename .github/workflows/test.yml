@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 動かすスイート（空白区切り。unit / smoke / keyboard-ui / app-ui / ui / standalone-ui / extension-e2e / extension-e2e-touch / extension-e2e-flick / all）
+        description: 動かすスイート（空白区切り。unit / smoke / keyboard-ui / app-ui / ui / standalone-ui / extension-e2e / extension-e2e-touch / extension-e2e-flick / extension-e2e-dictionary / all）
         type: string
         default: all
 
@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         # 毎晩と手動の all はスイートごとに 1 ジョブ。それ以外は 1 ジョブで、選んだスイートをまとめて動かす
-        suites: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suites == 'all')) && '["unit","keyboard-ui","app-ui","standalone-ui","extension-e2e-touch","extension-e2e-flick"]' || format('["{0}"]', github.event_name == 'workflow_dispatch' && inputs.suites || vars.UI_TESTS_ON_PUSH == 'false' && 'unit' || 'unit smoke')) }}
+        suites: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suites == 'all')) && '["unit","keyboard-ui","app-ui","standalone-ui","extension-e2e-touch","extension-e2e-flick","extension-e2e-dictionary"]' || format('["{0}"]', github.event_name == 'workflow_dispatch' && inputs.suites || vars.UI_TESTS_ON_PUSH == 'false' && 'unit' || 'unit smoke')) }}
     # テストは秘密の値も書き込みの権限も使わない（フォークからの PR でも同じものが動く）
     permissions:
       contents: read
