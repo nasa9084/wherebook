@@ -11,12 +11,20 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 | --- | --- | --- |
 | `Capsulets`（今のもの） | 3 つすべて。SideStore で配り続ける | 位置情報・キーボード拡張機能・App Group |
 | `CapsuletsLite` | 小さな道具をまとめた Capsulets（今はごはんくじだけ。1 つならタブは出さない） | なし |
-| `KeyboardApp` + `KeyboardAppExtension` | キーボードのアプリ | キーボード拡張機能・App Group（アプリと拡張機能だけ） |
-| `LocationLogApp` | 足あとのアプリ | 位置情報（常に）・裏での位置の記録 |
+| `KeyboardApp` + `KeyboardAppExtension` | Kanaria（カナリア）: キーボードのアプリ | キーボード拡張機能・App Group（アプリと拡張機能だけ） |
+| `LocationLogApp` | Wherebook（足あと）: 足あとのアプリ | 位置情報（常に）・裏での位置の記録 |
 
 - 形 A（3 つに分ける）: `KeyboardApp`・`LocationLogApp` と、ごはんくじだけのアプリ。ごはんくじだけのアプリは `CapsuletsLite` に名前と ID を付ければよい（専用のターゲットは作っていない。`CapsuletsLite` が実質それなので）
 - 形 B（キーボードと足あとを分け、Capsulets は道具のまとめ）: `KeyboardApp`・`LocationLogApp`・`CapsuletsLite`。新しい道具は `Sources/App/Capsulet.swift` の `CapsuletRegistry`（`CAPSULETS_LITE` の側）と `project.yml` の `CapsuletsLite` のソースに足す
-- Bundle ID と名前は仮（`project.yml` の先頭の `*_BUNDLE_ID`、`Apps/*/ja.lproj/InfoPlist.strings`、`INFOPLIST_KEY_CFBundleDisplayName`）。**本人**が決める。App Store の名前は 30 文字まで（[App Review Guidelines 2.3.7](https://developer.apple.com/app-store/review/guidelines/)）で、ほかのアプリと重ねられない。Bundle ID は公開後に変えられない
+- 名前と Bundle ID（`project.yml` の先頭の `*_BUNDLE_ID`、`Apps/*/ja.lproj/InfoPlist.strings`、`INFOPLIST_KEY_CFBundleDisplayName`）:
+
+  | アプリ | Bundle ID | 名前（基本 / 日本語） |
+  | --- | --- | --- |
+  | Kanaria | `com.nasa9084.kanaria`、拡張機能 `com.nasa9084.kanaria.Keyboard`、App Group `group.com.nasa9084.kanaria` | Kanaria / カナリア（設定アプリのキーボードの一覧も同じ） |
+  | Wherebook | `com.nasa9084.wherebook`（App Group なし） | Wherebook / 足あと |
+  | CapsuletsLite | 仮（`com.nasa9084.capsulets`）。今は変えない | Capsulets |
+
+  （意見）Wherebook の日本語の名前は「足あと」のままにした。アプリの中の画面の題も「足あと」なので、ホーム画面の名前とそろう。ウェアブックは音だけで意味が伝わりにくい。App Store に出す名前（30 文字まで）は App Store Connect で別に決められる。App Store の名前は 30 文字まで（[App Review Guidelines 2.3.7](https://developer.apple.com/app-store/review/guidelines/)）で、ほかのアプリと重ねられない。Bundle ID は公開後に変えられない
 
 ### 道具をまとめたアプリか、1 つだけのアプリか（審査）
 
@@ -29,8 +37,8 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 
 | やること | だれ | 状態 |
 | --- | --- | --- |
-| Apple Developer Program に入る。名前と Bundle ID を決める | 本人 | 未 |
-| CI での署名と TestFlight への送信（下の「署名」） | 本人（鍵と Secrets）＋コード（workflow） | 未 |
+| Apple Developer Program に入る。名前と Bundle ID を決める | 本人 | 済（Kanaria・Wherebook） |
+| CI での署名と TestFlight への送信（下の「TestFlight へ送る」） | 本人（下の手順）＋コード | コードは済（`testflight.yml`）。本人の手順は未 |
 | プライバシーマニフェスト（`PrivacyInfo.xcprivacy`） | コード | 済（新しいターゲットのみ。下の「プライバシー」） |
 | App Store Connect の「App のプライバシー」の回答 | 本人 | 未（「データの収集なし」で答えられる見込み） |
 | プライバシーポリシーの URL（App Store Connect とアプリの中の両方に必要） | 本人（ページ）＋コード（アプリの中のリンク） | 未 |
@@ -40,12 +48,55 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 | アイコン（今は 3 つとも Capsulets と同じ仮のもの） | 本人が決め、コードで差し替え | 未 |
 | `Package.resolved` をコミットして、依存の版を固定する（今は変換エンジンだけ固定で、その依存は毎回解決し直している） | コード | 未 |
 
-### 署名（Mac なし・CI だけで）
+### TestFlight へ送る（Mac なし・CI だけで）
 
-- いまの未署名＋ad-hoc の IPA と SideStore の `source.json` は**そのまま残す**（`Capsulets` 用）。App Store 用は別のジョブにする
-- 方法: App Store Connect の API キーで、`xcodebuild archive` と `-exportArchive` に `-allowProvisioningUpdates -authenticationKeyPath <.p8> -authenticationKeyID <ID> -authenticationKeyIssuerID <Issuer ID>` を付ける（自動署名。プロファイル・App ID は xcodebuild が作る）。オプションの意味は Apple の技術サポートが `man xcodebuild` を引いて説明している（[Apple Developer Forums](https://developer.apple.com/forums/thread/764554)）。配布用の証明書は Apple 側で管理されるクラウド証明書を使える（[Cloud-managed certificates](https://developer.apple.com/help/account/create-certificates/cloud-managed-certificates/)）
-- 未確認: CI からクラウド証明書で配布用に署名するには、API キーに Admin の役割が要るという利用者の報告がある（[Forums](https://developer.apple.com/forums/thread/698117)、Apple の回答なし）。同じスレッドなどで、プロファイルが見つからず失敗した報告もある。最初は 1 回手で試す
-- Secrets（**本人**が作る）: `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_P8`（.p8 の中身）と Team ID。強い権限の鍵なので、GitHub の Environment（承認者つき）に入れ、main のタグなどからだけ動くジョブにする。PR やビルドのジョブ（外のコードが動く）には渡さない
+Kanaria と Wherebook だけ。`Capsulets` の未署名＋ad-hoc の IPA と SideStore の `source.json`（`build.yml`）は**そのまま**。
+
+しくみ（コードは済）:
+
+- `.github/workflows/testflight.yml`。Actions の画面から手で動かすときだけ動く（`workflow_dispatch`。PR・push では動かない）。main 以外を選んで動かしても、ジョブは飛ばされる
+- 秘密の値は GitHub の Environment `testflight` に置き、見えるのはこのワークフローの `upload` ジョブだけ。`build.yml` のジョブ（PR で外のコードが動く）には渡らない。API キーは署名と送信のステップの中だけでファイルにし、終わったら消す
+- 秘密の値かチーム ID が無いときは、何もせずに（エラーにせずに）終わる
+- 署名: `xcodebuild archive` と `-exportArchive` に `-allowProvisioningUpdates -authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID` を付ける自動署名（[Apple Developer Forums](https://developer.apple.com/forums/thread/764554)、Apple の技術サポートの説明）。配布用の証明書は Apple 側のクラウド証明書（[Cloud-managed certificates](https://developer.apple.com/help/account/create-certificates/cloud-managed-certificates/)）で、秘密鍵は CI に来ない。プロファイルは xcodebuild が作る。書き出しの `destination` を `upload` にして、そのまま App Store Connect に送る
+- 版は `1.0`、ビルド番号はこのワークフローの実行番号（送るたびに増える）
+- チーム ID は `project.yml` の先頭の `APP_STORE_TEAM_ID`（`DEVELOPMENT_TEAM` に入る）。秘密ではないのでリポジトリに書く
+- 残る心配: 署名のステップでは変換エンジン（版を固定した外のパッケージ）もビルドされるので、そのステップの中では API キーに届く。パッケージは秘密の値を渡す前に取ってくる。`Package.resolved` をコミットすると、依存の依存も固定できる（上の表）
+
+API キーの役割（Apple の説明で確かめたこと）:
+
+- [Program Roles](https://developer.apple.com/help/account/access/roles/) の表では、ビルドの送信（Upload builds）は Account Holder・Admin・App Manager・Developer、App ID の登録は Account Holder・Admin・App Manager・Developer（Developer は Certificates, Identifiers & Profiles の利用を許されたとき）、配布用のプロファイルの作成は Account Holder・Admin・App Manager、クラウド証明書（Developer ID 以外）の作成は Account Holder・Admin・App Manager・Developer
+- ただしクラウド証明書を使うには、人ごとに「Access to Cloud Managed Distribution Certificate」を許す必要があり（上の Cloud-managed certificates のページ。「Additional permissions are available in App Store Connect」）、API キーにはこの許可を付ける欄がない。Admin 以外のキーでは「You haven't been given access to cloud-managed distribution certificates」で失敗し、Admin のキーでは通ったという報告がある（[Forums 698117](https://developer.apple.com/forums/thread/698117)。Apple の回答はない）
+- **結論: チームキー（Team Key）を Admin の役割で作る。** App Manager でも表の上では足りるが、上の理由でクラウド証明書を使えない見込み。キーを作れるのは Account Holder と Admin
+- （Admin のキーを置きたくない場合）配布用の証明書（.p12）とプロファイルを手で作って Secrets に置き、手動署名にすれば、送信だけなら App Manager のキーで足りる。Secrets が増え、証明書の期限（1 年）ごとに入れ替えが要る。今の workflow はこの形に対応していない
+
+API でできること・手でやること（Apple の説明で確かめたこと）:
+
+- **アプリ（App Store Connect の App レコード）: 手で作る。** App Store Connect API の Apps には作成（POST）がなく、読み取りと変更だけ。作り方は [Add a new app](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app) を指している（[Apps](https://developer.apple.com/documentation/appstoreconnectapi/apps)）。レコードが無いと送信は失敗する
+- Bundle ID（App ID）: API で作れる（`POST /v1/bundleIds`）。自動署名の xcodebuild も無ければ作る。ただ、App Store Connect でアプリを作るときに Bundle ID を選ぶ必要があるので、先に手で作るのがいちばん簡単
+- App Group: API には App Group の ID を登録する口がない（Bundle ID に `APP_GROUPS` の機能を付けることだけできる — [CapabilityType](https://developer.apple.com/documentation/appstoreconnectapi/capabilitytype)）。自動署名が作ってくれる場合もあるが、確実にするため手で作る
+
+本人の手順（この順で。鍵の中身はチャットや PR に書かない）:
+
+1. [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list) → Identifiers
+   1. App Groups を 1 つ登録: `group.com.nasa9084.kanaria`
+   2. App IDs を 3 つ登録（Explicit）: `com.nasa9084.kanaria`、`com.nasa9084.kanaria.Keyboard`、`com.nasa9084.wherebook`
+   3. `com.nasa9084.kanaria` と `com.nasa9084.kanaria.Keyboard` の Capabilities で App Groups をオンにし、`group.com.nasa9084.kanaria` を選ぶ（Wherebook は何もオンにしない）
+2. [App Store Connect](https://appstoreconnect.apple.com/) → アプリ → ＋ → 新規 App を 2 つ。プラットフォーム iOS、言語は日本語、Bundle ID は上の `com.nasa9084.kanaria` と `com.nasa9084.wherebook`、SKU は自由（例 `kanaria`・`wherebook`）。名前は App Store に出す名前（ほかのアプリと重ねられない。使われていたら少し変える）
+3. App Store Connect → ユーザとアクセス → 統合 → App Store Connect API → チームキー → ＋。名前は自由（例 `GitHub Actions`）、アクセスは **Admin**。作ったら次の 3 つを控える: キー ID、画面の上の Issuer ID、.p8 ファイル（**ダウンロードは 1 回だけ**）
+4. GitHub → Settings → Environments → New environment → 名前 `testflight`
+   1. Deployment branches and tags → Selected branches → `main` だけを足す
+   2. Environment secrets に 3 つ足す: `ASC_KEY_ID`（キー ID）、`ASC_ISSUER_ID`（Issuer ID）、`ASC_KEY_P8`（.p8 をテキストで開いた中身すべて。`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで）
+   3. （任意）Required reviewers に自分を入れると、動かすたびに承認してから鍵が渡る
+5. チーム ID（[Membership details](https://developer.apple.com/account#MembershipDetailsCard) の Team ID、10 文字）を伝える。`project.yml` の `APP_STORE_TEAM_ID` に入れる PR を作る（自分で書いてもよい）
+6. main に入ったら、Actions → 「Upload to TestFlight (Kanaria / Wherebook)」→ Run workflow（main、`both`）
+7. 送ったビルドは App Store Connect の TestFlight に出る（処理に十数分かかる）。輸出規制の質問は `ITSAppUsesNonExemptEncryption = NO` で省ける。内部テスターに自分を足せば、TestFlight アプリから入れられる
+
+うまくいかないとき:
+
+- 「cloud-managed distribution certificates」の権限エラー: キーの役割が Admin か確かめる。Admin でも出るときは、Apple 側の権限の更新が要った例がある（[Forums 810658](https://developer.apple.com/forums/thread/810658)、Developer Technical Support に連絡して直った）
+- 「No profiles for ...」: 手順 1 の App ID と App Group がそろっているか、チーム ID が合っているかを確かめる
+- 「No suitable application records were found」: 手順 2 のアプリが無いか、Bundle ID が違う
+
 - Xcode: 2026-04-28 から、App Store Connect に送るアプリは Xcode 26 以降・iOS 26 SDK 以降でのビルドが必要（[Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a)）。いまの CI は入っている最新の Xcode（27）を使うので満たす。最低 OS は iOS 17.0 で、求められている iOS 13 以上を満たす
 - ビルドのとき「All interface orientations must be supported unless the app requires full screen」の警告が出る（iPhone 専用・縦向きだけにしているため。今の Capsulets でも出ている）。App Store Connect に送るときに問題になるかは未確認
 
@@ -121,7 +172,7 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 ## 実機・有料アカウントでしか確かめられないこと
 
 - 有料のチームで署名したアプリの App Group（`group.<キーボードの ID>`。entitlements で Bundle ID から作る）が、アプリと拡張機能で一致すること
-- 分けたキーボードで、空の定型文リストにアプリの名前（「かなキーボード」）が出ること（拡張機能から入れ物のアプリの名前を読んでいる）
+- 分けたキーボードで、空の定型文リストにアプリの名前（「カナリア」）が出ること（拡張機能から入れ物のアプリの名前を読んでいる）
 - フルアクセスなしでのキーボードの動き、足あとの「使用中のみ」での動き
 - 書き出したファイルを別のアプリで読み込めること（「ファイル」・Google Drive 経由）
 - CI からの署名と TestFlight への送信

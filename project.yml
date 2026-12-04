@@ -357,6 +357,20 @@ schemes:
         KeyboardApp: all
         LocationLogApp: all
 
+  # App Store 向けの書き出し（.github/workflows/testflight.yml の archive で使う）。Release で作る
+  Kanaria:
+    build:
+      targets:
+        KeyboardApp: all
+    archive:
+      config: Release
+  Wherebook:
+    build:
+      targets:
+        LocationLogApp: all
+    archive:
+      config: Release
+
   # テストはすべてこのスキームで動かす。どのテストを動かすかは .github/scripts/run-tests.sh のスイートで選ぶ
   Tests:
     build:

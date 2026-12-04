@@ -1,0 +1,165 @@
+name: Upload to TestFlight (Kanaria / Wherebook)
+
+# App Store 向けに署名して TestFlight へ送る。手で動かすときだけ（Actions の画面の「Run workflow」）。
+# pull_request や push では動かない。main 以外のブランチを選んで動かしても、ジョブは飛ばされる。
+# Capsulets（SideStore 向け）は build.yml のまま。このファイルは Capsulets に触らない。
+#
+# 動かす前に要るもの（どれかが無ければ、何もせずに終わる）:
+#   - project.yml の APP_STORE_TEAM_ID（チーム ID）
+#   - GitHub の Environment「testflight」に置いた秘密の値 3 つ
+#       ASC_KEY_ID      App Store Connect API キーの「キー ID」
+#       ASC_ISSUER_ID   同じ画面の「Issuer ID」
+#       ASC_KEY_P8      ダウンロードした AuthKey_XXXXXXXXXX.p8 の中身（全部の行）
+#   - App Store Connect にアプリ（Kanaria・Wherebook）が作ってあること
+# くわしくは docs/app-store-readiness.md の「TestFlight へ送る」
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 送るアプリ
+        type: choice
+        options: [Kanaria, Wherebook, both]
+        default: both
+
+# 既定では何の権限も渡さない
+permissions: {}
+
+concurrency:
+  # 送るのは 1 つずつ（同じビルド番号を取り合わないように）
+  group: testflight
+  cancel-in-progress: false
+
+env:
+  # 署名なしのビルドと同じ版。ビルド番号はこのワークフローの実行番号（送るたびに増える）
+  MARKETING_VERSION: "1.0"
+
+jobs:
+  upload:
+    # 秘密の値が見えるのはこのジョブだけ。main からしか動かさない
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    # 秘密の値は Environment「testflight」に置く（リポジトリ全体の秘密にはしない）。
+    # Environment の設定で、使えるブランチを main だけにしておく
+    environment: testflight
+    permissions:
+      contents: read
+    strategy:
+      # 2 つ同時に証明書を作りに行かないよう、1 つずつ
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        scheme: ${{ fromJSON(inputs.app == 'both' && '["Kanaria","Wherebook"]' || format('["{0}"]', inputs.app)) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # 秘密の値とチーム ID がそろっているかだけを見る（中身は出さない）。そろっていなければ、ここから先は飛ばす
+      - name: Check signing settings
+        id: ready
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          team=$(sed -n 's/^ *APP_STORE_TEAM_ID: *"\{0,1\}\([A-Z0-9]*\)"\{0,1\} *$/\1/p' project.yml | head -1)
+          [ -n "$team" ] || missing="$missing APP_STORE_TEAM_ID(project.yml)"
+          if [ -n "$missing" ]; then
+            echo "::notice::TestFlight へは送らない。足りないもの:$missing"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "team=$team" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select newest Xcode
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      # build.yml と同じ。版を決めて取ってきて、ハッシュを確かめてから使う
+      - name: Install XcodeGen
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          XCODEGEN_VERSION: "2.48.0"
+          XCODEGEN_SHA256: 620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      # 依存（変換エンジン）は秘密の値を渡す前に取ってくる
+      - name: Generate project and fetch packages
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          xcodegen generate
+          xcodebuild -project Capsulets.xcodeproj -scheme "${{ matrix.scheme }}" -resolvePackageDependencies
+
+      # 署名は Apple の側で行う（cloud-managed の配布用証明書）。プロファイルも xcodebuild が作る。
+      # 証明書の秘密鍵はこのマシンに来ない。API キーはこのステップの中だけで使い、終わったら消す
+      - name: Archive, sign and upload
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ steps.ready.outputs.team }}
+          SCHEME: ${{ matrix.scheme }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/testflight-$SCHEME"
+          rm -rf "$work"
+          mkdir -p "$work"
+          trap 'rm -rf "$work"' EXIT
+          ( umask 077; printf '%s\n' "$ASC_KEY_P8" > "$work/AuthKey.p8" )
+          auth=(-allowProvisioningUpdates
+                -authenticationKeyPath "$work/AuthKey.p8"
+                -authenticationKeyID "$ASC_KEY_ID"
+                -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+
+          xcodebuild \
+            -project Capsulets.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$work/$SCHEME.xcarchive" \
+            "${auth[@]}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive
+
+          # destination=upload で、書き出しと App Store Connect への送信を一度に行う
+          cat > "$work/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath "$work/$SCHEME.xcarchive" \
+            -exportOptionsPlist "$work/ExportOptions.plist" \
+            -exportPath "$work/export" \
+            "${auth[@]}"
+
+          echo "### $SCHEME $MARKETING_VERSION ($BUILD_NUMBER) を TestFlight へ送った" >> "$GITHUB_STEP_SUMMARY"
