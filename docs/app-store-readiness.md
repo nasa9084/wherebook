@@ -20,9 +20,9 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 
   | アプリ | Bundle ID | 名前（基本 / 日本語） |
   | --- | --- | --- |
-  | Kanaria | `com.nasa9084.kanaria`、拡張機能 `com.nasa9084.kanaria.Keyboard`、App Group `group.com.nasa9084.kanaria` | Kanaria / カナリア（設定アプリのキーボードの一覧も同じ） |
-  | Wherebook | `com.nasa9084.wherebook`（App Group なし） | Wherebook / 足あと |
-  | CapsuletsLite | 仮（`com.nasa9084.capsulets`）。今は変えない | Capsulets |
+  | Kanaria | `tech.web-apps.kanaria`、拡張機能 `tech.web-apps.kanaria.Keyboard`、App Group `group.tech.web-apps.kanaria` | Kanaria / カナリア（設定アプリのキーボードの一覧も同じ） |
+  | Wherebook | `tech.web-apps.wherebook`（App Group なし） | Wherebook / 足あと |
+  | CapsuletsLite | `tech.web-apps.capsulets`（App Store に出す形が決まるまでは配布しない。SideStore で配る `Capsulets` 本体の `com.nasa9084.capsulets` とは別の ID） | Capsulets |
 
   （意見）Wherebook の日本語の名前は「足あと」のままにした。アプリの中の画面の題も「足あと」なので、ホーム画面の名前とそろう。ウェアブックは音だけで意味が伝わりにくい。App Store に出す名前（30 文字まで）は App Store Connect で別に決められる。App Store の名前は 30 文字まで（[App Review Guidelines 2.3.7](https://developer.apple.com/app-store/review/guidelines/)）で、ほかのアプリと重ねられない。Bundle ID は公開後に変えられない
 
@@ -37,8 +37,8 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 
 | やること | だれ | 状態 |
 | --- | --- | --- |
-| Apple Developer Program に入る。名前と Bundle ID を決める | 本人 | 済（Kanaria・Wherebook） |
-| CI での署名と TestFlight への送信（下の「TestFlight へ送る」） | 本人（下の手順）＋コード | コードは済（`testflight.yml`）。本人の手順は未 |
+| Apple Developer Program に入る。名前と Bundle ID を決める | 本人 | 済（Kanaria・Wherebook。2026-12-04 に Bundle ID を `tech.web-apps.*` に決めた） |
+| CI での署名と TestFlight への送信（下の「TestFlight へ送る」） | 本人（下の手順）＋コード | コードは済（`testflight.yml`）。本人の手順 1〜5 は済（2026-12-04）。残りは 6・7（main に入ったあとの実行） |
 | プライバシーマニフェスト（`PrivacyInfo.xcprivacy`） | コード | 済（新しいターゲットのみ。下の「プライバシー」） |
 | App Store Connect の「App のプライバシー」の回答 | 本人 | 未（「データの収集なし」で答えられる見込み） |
 | プライバシーポリシーの URL（App Store Connect とアプリの中の両方に必要） | 本人（ページ）＋コード（アプリの中のリンク） | 未 |
@@ -75,13 +75,13 @@ API でできること・手でやること（Apple の説明で確かめたこ�
 - Bundle ID（App ID）: API で作れる（`POST /v1/bundleIds`）。自動署名の xcodebuild も無ければ作る。ただ、App Store Connect でアプリを作るときに Bundle ID を選ぶ必要があるので、先に手で作るのがいちばん簡単
 - App Group: API には App Group の ID を登録する口がない（Bundle ID に `APP_GROUPS` の機能を付けることだけできる — [CapabilityType](https://developer.apple.com/documentation/appstoreconnectapi/capabilitytype)）。自動署名が作ってくれる場合もあるが、確実にするため手で作る
 
-本人の手順（この順で。鍵の中身はチャットや PR に書かない）:
+本人の手順（この順で。鍵の中身はチャットや PR に書かない）。**1〜5 は済（2026-12-04）。** チーム ID は `project.yml` に入れた。6 と 7 はこの PR が main に入ってから:
 
 1. [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list) → Identifiers
-   1. App Groups を 1 つ登録: `group.com.nasa9084.kanaria`
-   2. App IDs を 3 つ登録（Explicit）: `com.nasa9084.kanaria`、`com.nasa9084.kanaria.Keyboard`、`com.nasa9084.wherebook`
-   3. `com.nasa9084.kanaria` と `com.nasa9084.kanaria.Keyboard` の Capabilities で App Groups をオンにし、`group.com.nasa9084.kanaria` を選ぶ（Wherebook は何もオンにしない）
-2. [App Store Connect](https://appstoreconnect.apple.com/) → アプリ → ＋ → 新規 App を 2 つ。プラットフォーム iOS、言語は日本語、Bundle ID は上の `com.nasa9084.kanaria` と `com.nasa9084.wherebook`、SKU は自由（例 `kanaria`・`wherebook`）。名前は App Store に出す名前（ほかのアプリと重ねられない。使われていたら少し変える）
+   1. App Groups を 1 つ登録: `group.tech.web-apps.kanaria`
+   2. App IDs を 3 つ登録（Explicit）: `tech.web-apps.kanaria`、`tech.web-apps.kanaria.Keyboard`、`tech.web-apps.wherebook`
+   3. `tech.web-apps.kanaria` と `tech.web-apps.kanaria.Keyboard` の Capabilities で App Groups をオンにし、`group.tech.web-apps.kanaria` を選ぶ（Wherebook は何もオンにしない）
+2. [App Store Connect](https://appstoreconnect.apple.com/) → アプリ → ＋ → 新規 App を 2 つ。プラットフォーム iOS、言語は日本語、Bundle ID は上の `tech.web-apps.kanaria` と `tech.web-apps.wherebook`、SKU は自由（例 `kanaria`・`wherebook`）。名前は App Store に出す名前（ほかのアプリと重ねられない。使われていたら少し変える）
 3. App Store Connect → ユーザとアクセス → 統合 → App Store Connect API → チームキー → ＋。名前は自由（例 `GitHub Actions`）、アクセスは **Admin**。作ったら次の 3 つを控える: キー ID、画面の上の Issuer ID、.p8 ファイル（**ダウンロードは 1 回だけ**）
 4. GitHub → Settings → Environments → New environment → 名前 `testflight`
    1. Deployment branches and tags → Selected branches → `main` だけを足す

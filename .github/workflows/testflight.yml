@@ -1,51 +1,51 @@
 name: Upload to TestFlight (Kanaria / Wherebook)
 
-# App Store 向けに署名して TestFlight へ送る。手で動かすときだけ（Actions の画面の「Run workflow」）。
-# pull_request や push では動かない。main 以外のブランチを選んで動かしても、ジョブは飛ばされる。
-# Capsulets（SideStore 向け）は build.yml のまま。このファイルは Capsulets に触らない。
+# Sign for the App Store and upload to TestFlight. Manual runs only (Run workflow in the Actions tab).
+# Never runs on pull_request or push. If a branch other than main is selected, the job is skipped.
+# Capsulets (for SideStore) stays on build.yml; this file does not touch Capsulets.
 #
-# 動かす前に要るもの（どれかが無ければ、何もせずに終わる）:
-#   - project.yml の APP_STORE_TEAM_ID（チーム ID）
-#   - GitHub の Environment「testflight」に置いた秘密の値 3 つ
-#       ASC_KEY_ID      App Store Connect API キーの「キー ID」
-#       ASC_ISSUER_ID   同じ画面の「Issuer ID」
-#       ASC_KEY_P8      ダウンロードした AuthKey_XXXXXXXXXX.p8 の中身（全部の行）
-#   - App Store Connect にアプリ（Kanaria・Wherebook）が作ってあること
-# くわしくは docs/app-store-readiness.md の「TestFlight へ送る」
+# Prerequisites (if any is missing, the job does nothing and ends):
+#   - APP_STORE_TEAM_ID in project.yml (team ID)
+#   - Three secrets in the GitHub Environment "testflight"
+#       ASC_KEY_ID      Key ID of the App Store Connect API key
+#       ASC_ISSUER_ID   Issuer ID shown on the same page
+#       ASC_KEY_P8      Contents of the downloaded AuthKey_XXXXXXXXXX.p8 (all lines)
+#   - App records for Kanaria and Wherebook exist in App Store Connect
+# See "TestFlight へ送る" in docs/app-store-readiness.md for details
 
 on:
   workflow_dispatch:
     inputs:
       app:
-        description: 送るアプリ
+        description: App to upload
         type: choice
         options: [Kanaria, Wherebook, both]
         default: both
 
-# 既定では何の権限も渡さない
+# Grant no permissions by default
 permissions: {}
 
 concurrency:
-  # 送るのは 1 つずつ（同じビルド番号を取り合わないように）
+  # Upload one at a time (so runs do not compete for the same build number)
   group: testflight
   cancel-in-progress: false
 
 env:
-  # 署名なしのビルドと同じ版。ビルド番号はこのワークフローの実行番号（送るたびに増える）
+  # Same version as the unsigned build. The build number is this workflow run number (increases with every upload)
   MARKETING_VERSION: "1.0"
 
 jobs:
   upload:
-    # 秘密の値が見えるのはこのジョブだけ。main からしか動かさない
+    # Only this job can see the secrets. Run from main only
     if: github.ref == 'refs/heads/main'
     runs-on: xcode-27
-    # 秘密の値は Environment「testflight」に置く（リポジトリ全体の秘密にはしない）。
-    # Environment の設定で、使えるブランチを main だけにしておく
+    # Keep the secrets in the "testflight" Environment (not repository-wide secrets).
+    # Restrict the Environment to the main branch in its settings
     environment: testflight
     permissions:
       contents: read
     strategy:
-      # 2 つ同時に証明書を作りに行かないよう、1 つずつ
+      # One at a time, so two jobs do not create certificates at once
       max-parallel: 1
       fail-fast: false
       matrix:
@@ -55,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # 秘密の値とチーム ID がそろっているかだけを見る（中身は出さない）。そろっていなければ、ここから先は飛ばす
+      # Only check that the secrets and the team ID are present (never print their values). If anything is missing, skip the rest
       - name: Check signing settings
         id: ready
         env:
@@ -85,7 +85,7 @@ jobs:
           sudo xcode-select -s "$newest/Contents/Developer"
           xcodebuild -version
 
-      # build.yml と同じ。版を決めて取ってきて、ハッシュを確かめてから使う
+      # Same as build.yml: pin the version and verify the hash before using it
       - name: Install XcodeGen
         if: steps.ready.outputs.ok == 'true'
         env:
@@ -98,15 +98,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
 
-      # 依存（変換エンジン）は秘密の値を渡す前に取ってくる
+      # Fetch dependencies (the conversion engine) before any secret is passed in
       - name: Generate project and fetch packages
         if: steps.ready.outputs.ok == 'true'
         run: |
           xcodegen generate
           xcodebuild -project Capsulets.xcodeproj -scheme "${{ matrix.scheme }}" -resolvePackageDependencies
 
-      # 署名は Apple の側で行う（cloud-managed の配布用証明書）。プロファイルも xcodebuild が作る。
-      # 証明書の秘密鍵はこのマシンに来ない。API キーはこのステップの中だけで使い、終わったら消す
+      # Signing is done on Apple's side (cloud-managed distribution certificate); xcodebuild also creates the profiles.
+      # The certificate private key never reaches this machine. The API key is used only in this step and removed when it ends
       - name: Archive, sign and upload
         if: steps.ready.outputs.ok == 'true'
         env:
@@ -140,7 +140,7 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive
 
-          # destination=upload で、書き出しと App Store Connect への送信を一度に行う
+          # destination=upload exports and uploads to App Store Connect in one go
           cat > "$work/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
