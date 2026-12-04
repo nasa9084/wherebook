@@ -4,8 +4,9 @@ name: Test
 # - PR と main への push: ユニットテストと、UI テストのうち少数（smoke）。待つのはこれだけ
 #   リポジトリの変数 UI_TESTS_ON_PUSH を false にすると、smoke も止まる
 #   （Settings → Secrets and variables → Actions → Variables）
-# - 毎晩 2:23（日本時間）: すべてのテスト。失敗すると、この workflow の実行が失敗として残る
-# - 手動（Actions → Test → Run workflow）: 動かすスイートを選べる
+# - 毎晩 2:23（日本時間）: すべてのテスト。スイートごとに別のジョブで同時に動かす（1 つが失敗しても、ほかは最後まで動く）。
+#   失敗すると、この workflow の実行が失敗として残る
+# - 手動（Actions → Test → Run workflow）: 動かすスイートを選べる。all を選ぶと、毎晩と同じくスイートごとのジョブになる
 on:
   push:
     branches: [main]
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 動かすスイート（空白区切り。unit / smoke / keyboard-ui / app-ui / ui / standalone-ui / extension-e2e / all）
+        description: 動かすスイート（空白区切り。unit / smoke / keyboard-ui / app-ui / ui / standalone-ui / extension-e2e / extension-e2e-touch / extension-e2e-flick / all）
         type: string
         default: all
 
@@ -24,18 +25,24 @@ on:
 permissions: {}
 
 concurrency:
-  group: test-${{ github.event_name }}-${{ github.ref }}
+  # 手動で違うスイートを続けて動かしたときに、前の実行を取り消さないよう、スイートも名前に入れる
+  group: test-${{ github.event_name }}-${{ github.ref }}-${{ inputs.suites }}
   cancel-in-progress: true
 
 jobs:
   test:
-    name: Test (${{ github.event_name == 'schedule' && 'all' || github.event_name == 'workflow_dispatch' && inputs.suites || vars.UI_TESTS_ON_PUSH == 'false' && 'unit' || 'unit smoke' }})
+    name: Test (${{ matrix.suites }})
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        # 毎晩と手動の all はスイートごとに 1 ジョブ。それ以外は 1 ジョブで、選んだスイートをまとめて動かす
+        suites: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suites == 'all')) && '["unit","keyboard-ui","app-ui","standalone-ui","extension-e2e-touch","extension-e2e-flick"]' || format('["{0}"]', github.event_name == 'workflow_dispatch' && inputs.suites || vars.UI_TESTS_ON_PUSH == 'false' && 'unit' || 'unit smoke')) }}
     # テストは秘密の値も書き込みの権限も使わない（フォークからの PR でも同じものが動く）
     permissions:
       contents: read
     # PR で待つ分は短く。すべてを動かすとき（毎晩・手動）は長めに取る
-    timeout-minutes: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 40 || 150 }}
+    timeout-minutes: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 40 || 120 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -46,12 +53,12 @@ jobs:
 
       - name: Run
         env:
-          SUITES: ${{ github.event_name == 'schedule' && 'all' || github.event_name == 'workflow_dispatch' && inputs.suites || vars.UI_TESTS_ON_PUSH == 'false' && 'unit' || 'unit smoke' }}
+          SUITES: ${{ matrix.suites }}
         # SUITES は空白区切りで、スクリプトが知っている名前だけを受け付ける
         run: .github/scripts/run-tests.sh $SUITES
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: test-results
+          name: test-results-${{ strategy.job-index }}
           path: build/*.xcresult
