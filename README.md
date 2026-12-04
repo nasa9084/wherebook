@@ -28,7 +28,7 @@ GitHub Actionsで未署名のIPAをビルドし、SideStoreで無料Apple IDで�
 
 App Store に出すために、同じソースから別のアプリも作れるようにしてある（まだ配布しない。`build.yml` がビルドできるかだけを確かめる）。
 
-- Kanaria（カナリア）: キーボードだけ。ターゲットは `KeyboardApp`（＋ `KeyboardAppExtension`）、`Apps/KeyboardApp/`。Bundle ID `tech.web-apps.kanaria`（拡張機能 `tech.web-apps.kanaria.Keyboard`）
+- Kanaria（カナリア）: キーボードだけ。ターゲットは `KeyboardApp`（＋ `KeyboardAppExtension`）、`Apps/KeyboardApp/`。Bundle ID `tech.web-apps.kanaria`（拡張機能 `tech.web-apps.kanaria.keyboard`）
 - Wherebook（足あと）: 足あとだけ。ターゲットは `LocationLogApp`、`Apps/LocationLogApp/`。Bundle ID `tech.web-apps.wherebook`
 - `CapsuletsLite`: キーボードと足あとを外した Capsulets（今はごはんくじだけ。Bundle ID `tech.web-apps.capsulets`）
 - Bundle ID とチーム ID は `project.yml` の先頭。Kanaria と Wherebook は `.github/workflows/testflight.yml` を手で動かすと TestFlight へ送れる（準備ができるまでは何もせずに終わる）。残っている作業は `docs/app-store-readiness.md`
