@@ -9,14 +9,18 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
-    # ---- 分けたアプリの Bundle ID（仮）。ここだけ変えれば、各ターゲット・App Group・拡張機能の ID が変わる ----
-    # Apple に登録する前に名前と ID を決めること（App Store の名前は世界で 1 つしか使えず、ID は公開後に変えられない）
-    # Capsulets の小さな道具版（キーボードと足あとを外したもの）
+    # ---- 分けたアプリの Bundle ID。ここだけ変えれば、各ターゲット・App Group・拡張機能の ID が変わる ----
+    # ID は App Store に出したあとは変えられない
+    # Capsulets の小さな道具版（キーボードと足あとを外したもの。まだ ID は決めていない）
     CAPSULETS_LITE_BUNDLE_ID: com.nasa9084.capsulets
-    # キーボードのアプリ（拡張機能は <この ID>.Keyboard、App Group は group.<この ID>）
-    KEYBOARD_APP_BUNDLE_ID: com.nasa9084.keyboard
-    # 足あとのアプリ
-    LOCATIONLOG_APP_BUNDLE_ID: com.nasa9084.locationlog
+    # Kanaria（カナリア）: キーボードのアプリ。拡張機能は <この ID>.Keyboard、App Group は group.<この ID>
+    KEYBOARD_APP_BUNDLE_ID: com.nasa9084.kanaria
+    # Wherebook（足あと）: 位置の記録のアプリ
+    LOCATIONLOG_APP_BUNDLE_ID: com.nasa9084.wherebook
+    # Apple Developer Program のチーム ID（10 文字の英数字。秘密ではない）。
+    # Kanaria と Wherebook を App Store 向けに署名するときだけ使う（.github/workflows/testflight.yml）。
+    # 空のままだと TestFlight へのアップロードは何もせずに終わる。ふだんのビルド（署名なし）には影響しない
+    APP_STORE_TEAM_ID: ""
 packages:
   # かな漢字変換エンジン（辞書つき）。キーボードに入るコードなので、勝手に新しい版に変わらないよう版を固定する
   AzooKeyKanaKanjiConverter:
@@ -108,7 +112,7 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-  # キーボードのアプリ。画面は Capsulets の「キーボード」タブと同じ（試し打ち・設定・定型文・ログ）
+  # Kanaria（キーボードのアプリ）。画面は Capsulets の「キーボード」タブと同じ（試し打ち・設定・定型文・ログ）
   KeyboardApp:
     type: application
     platform: iOS
@@ -128,9 +132,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID)
         CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
         GENERATE_INFOPLIST_FILE: YES
-        # SideStore は App ID 名にこの名前を使うので英数字にしておく（日本語の名前は ja.lproj/InfoPlist.strings）
-        INFOPLIST_KEY_CFBundleDisplayName: KanaKeyboard
+        # 基本の名前は英数字にしておく（日本語の名前「カナリア」は ja.lproj/InfoPlist.strings）
+        INFOPLIST_KEY_CFBundleDisplayName: Kanaria
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -145,6 +151,9 @@ targets:
         excludes: [Info.plist]
       - Shared/AppGroup.swift
       - Shared/Keyboard
+      # 日本語の名前（ja.lproj/InfoPlist.strings）。Info.plist は XcodeGen が作るので入れない
+      - path: Apps/KeyboardAppExtension
+        excludes: [Info.plist, PrivacyInfo.xcprivacy]
       - path: Apps/KeyboardAppExtension/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
@@ -153,7 +162,8 @@ targets:
     info:
       path: Apps/KeyboardAppExtension/Info.plist
       properties:
-        CFBundleDisplayName: Kana
+        # 設定アプリの「キーボード」の一覧に出る名前
+        CFBundleDisplayName: Kanaria
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension: *keyboardExtension
@@ -161,8 +171,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID).Keyboard
         CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
 
-  # 足あとのアプリ。App Group は持たない（共有する拡張機能がない）
+  # Wherebook（足あとのアプリ）。App Group は持たない（共有する拡張機能がない）
   LocationLogApp:
     type: application
     platform: iOS
@@ -178,10 +190,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LOCATIONLOG_APP_BUNDLE_ID)
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_APP_GROUP
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
         GENERATE_INFOPLIST_FILE: YES
         # 位置情報の許可の説明と、裏での位置の記録
         INFOPLIST_FILE: Apps/LocationLogApp/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Footprints
+        # 基本の名前は英数字にしておく（日本語の名前「足あと」は ja.lproj/InfoPlist.strings）
+        INFOPLIST_KEY_CFBundleDisplayName: Wherebook
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
