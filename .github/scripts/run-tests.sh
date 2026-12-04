@@ -164,6 +164,25 @@ enable_extension_keyboard() {
   xcrun simctl bootstatus "$UDID" -b >/dev/null
 }
 
+# After an extension E2E suite: what the keyboard extension logged and how its processes ended
+# (XCTest reports any end of the extension, including exit(0), as "Critical process ... crashed")
+dump_extension_diagnostics() {
+  local since="${E2E_LOG_SINCE:-2h}"
+  echo "::group::キーボード拡張機能のログ（$1）"
+  xcrun simctl spawn "$UDID" log show --last "$since" --style compact \
+    --predicate 'eventMessage CONTAINS "KeyboardLog " OR (eventMessage CONTAINS[c] "CapsuletsKeyboard" AND (eventMessage CONTAINS[c] "exit" OR eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "jetsam" OR eventMessage CONTAINS[c] "kill"))' \
+    2>/dev/null | grep -E "KeyboardLog |CapsuletsKeyboard" | tail -1500 || true
+  echo "::endgroup::"
+  echo "::group::キーボード拡張機能のクラッシュレポート（$1）"
+  local report
+  for report in $(ls -t ~/Library/Logs/DiagnosticReports/CapsuletsKeyboard* 2>/dev/null | head -5); do
+    echo "== $report"
+    head -c 20000 "$report"
+    echo
+  done
+  echo "::endgroup::"
+}
+
 unit=()
 ui=()
 for suite in "${suites[@]}"; do
@@ -194,6 +213,7 @@ for suite in ${ui[@]+"${ui[@]}"}; do
       ;;
     *) run_group "ui-$suite" "$suite" || status=1 ;;
   esac
+  case "$suite" in extension-e2e*) dump_extension_diagnostics "$suite" ;; esac
   if [ "$suite" = standalone-ui ]; then
     run_group ui-keyboard-app keyboard-app || status=1
   fi
