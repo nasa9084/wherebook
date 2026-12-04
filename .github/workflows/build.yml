@@ -132,6 +132,12 @@ jobs:
             [ -f "$P/$app/PrivacyInfo.xcprivacy" ] || { echo "::error::$app に PrivacyInfo.xcprivacy がない"; fail=1; }
             expect "$app CFBundleURLTypes" "$(get "$app" CFBundleURLTypes)" ""
           done
+          # iPhone only (UIDeviceFamily = [1]). With iPad, App Store Connect requires all four orientations
+          for app in CapsuletsLite.app KeyboardApp.app LocationLogApp.app KeyboardApp.app/PlugIns/KeyboardAppExtension.appex; do
+            expect "$app UIDeviceFamily:0" "$(get "$app" UIDeviceFamily:0)" 1
+            expect "$app UIDeviceFamily:1" "$(get "$app" UIDeviceFamily:1)" ""
+          done
+          expect "KeyboardAppExtension CFBundleIdentifier" "$(get KeyboardApp.app/PlugIns/KeyboardAppExtension.appex CFBundleIdentifier)" tech.web-apps.kanaria.keyboard
           for app in CapsuletsLite.app KeyboardApp.app LocationLogApp.app; do
             expect "$app ITSAppUsesNonExemptEncryption" "$(get "$app" ITSAppUsesNonExemptEncryption)" false
           done

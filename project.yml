@@ -13,7 +13,7 @@ settings:
     # An ID cannot be changed once the app is on the App Store
     # The small-tools edition of Capsulets (without the keyboard and the location log)
     CAPSULETS_LITE_BUNDLE_ID: tech.web-apps.capsulets
-    # Kanaria: the keyboard app. The extension is <this ID>.Keyboard and the App Group is group.<this ID>
+    # Kanaria: the keyboard app. The extension is <this ID>.keyboard (lowercase: the App ID registered with Apple is lowercase, and IDs must match exactly) and the App Group is group.<this ID>
     KEYBOARD_APP_BUNDLE_ID: tech.web-apps.kanaria
     # Wherebook: the location logging app
     LOCATIONLOG_APP_BUNDLE_ID: tech.web-apps.wherebook
@@ -108,6 +108,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Capsulets
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # The project-wide "1" above did not take effect for this target (the archive built for iPhone and iPad), so pin it here.
+        # iPad support makes App Store Connect require all four orientations (iPad multitasking), so pin iPhone only here
+        TARGETED_DEVICE_FAMILY: "1"
         # 暗号を使っていない（輸出規制の申告。App Store Connect の質問を省ける）
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -139,6 +142,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Kanaria
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # The project-wide "1" above did not take effect for this target (the archive built for iPhone and iPad), so pin it here.
+        # iPad support makes App Store Connect require all four orientations (iPad multitasking), so pin iPhone only here
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
@@ -169,10 +175,11 @@ targets:
         NSExtension: *keyboardExtension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID).Keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID).keyboard
         CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
+        TARGETED_DEVICE_FAMILY: "1"
 
   # Wherebook (the location log app). It has no App Group (no extension to share with)
   LocationLogApp:
@@ -199,6 +206,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Wherebook
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # The project-wide "1" above did not take effect for this target (the archive built for iPhone and iPad), so pin it here.
+        # iPad support makes App Store Connect require all four orientations (iPad multitasking), so pin iPhone only here
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 

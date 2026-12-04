@@ -5,14 +5,22 @@ import Foundation
 /// App Group を持たないアプリ（NO_APP_GROUP を付けてビルドするもの）は、アプリの中の UserDefaults を使う
 enum AppGroup {
     static let baseBundleID = "com.nasa9084.capsulets"
-    /// 拡張機能の Bundle ID の末尾（本体の Bundle ID に戻すために外す）
-    static let extensionBundleSuffixes = [".Keyboard", ".Widgets"]
+    /// 拡張機能の Bundle ID の末尾（本体の Bundle ID に戻すために外す）。
+    /// ".keyboard"（小文字）は Kanaria の拡張機能。Apple に登録した App ID は大文字小文字まで合わせる必要があり、
+    /// 登録したのが小文字だったので、Kanaria の拡張機能は小文字にしている。Capsulets 本体の拡張機能は ".Keyboard"
+    static let extensionBundleSuffixes = [".Keyboard", ".keyboard", ".Widgets"]
 
     /// SideStore は Bundle ID と App Group ID の末尾に Team ID を付けて署名し直す。
     /// （例: com.nasa9084.capsulets.ABCDE12345 / group.com.nasa9084.capsulets.ABCDE12345）
     /// 実行中の Bundle ID から App Group ID を組み立てれば、どちらの環境でも一致する。
     static var id: String {
-        var id = Bundle.main.bundleIdentifier ?? baseBundleID
+        groupID(forBundleID: Bundle.main.bundleIdentifier ?? baseBundleID)
+    }
+
+    /// Bundle ID から App Group ID を組み立てる（拡張機能の Bundle ID なら、末尾を外して本体のものにする）。
+    /// 末尾の比較は大文字小文字を区別する
+    static func groupID(forBundleID bundleID: String) -> String {
+        var id = bundleID
         for suffix in extensionBundleSuffixes where id.hasSuffix(suffix) {
             id.removeLast(suffix.count)
             break

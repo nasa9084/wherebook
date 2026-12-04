@@ -20,7 +20,7 @@ Capsulets を App Store（途中で TestFlight）に出すための残りの作�
 
   | アプリ | Bundle ID | 名前（基本 / 日本語） |
   | --- | --- | --- |
-  | Kanaria | `tech.web-apps.kanaria`、拡張機能 `tech.web-apps.kanaria.Keyboard`、App Group `group.tech.web-apps.kanaria` | Kanaria / カナリア（設定アプリのキーボードの一覧も同じ） |
+  | Kanaria | `tech.web-apps.kanaria`、拡張機能 `tech.web-apps.kanaria.keyboard`、App Group `group.tech.web-apps.kanaria` | Kanaria / カナリア（設定アプリのキーボードの一覧も同じ） |
   | Wherebook | `tech.web-apps.wherebook`（App Group なし） | Wherebook / 足あと |
   | CapsuletsLite | `tech.web-apps.capsulets`（App Store に出す形が決まるまでは配布しない。SideStore で配る `Capsulets` 本体の `com.nasa9084.capsulets` とは別の ID） | Capsulets |
 
@@ -78,11 +78,13 @@ API でできること・手でやること（Apple の説明で確かめたこ�
 本人の手順（この順で。鍵の中身はチャットや PR に書かない）。**1〜5 は済（2026-12-04）。** チーム ID は `project.yml` に入れた。6 と 7 はこの PR が main に入ってから:
 
 1. [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list) → Identifiers
+   0. **Apple に登録する ID は、大文字小文字まで `project.yml` と合わせる**（Bundle ID は大文字小文字を区別して照合される。拡張機能は小文字の `.keyboard`）
    1. App Groups を 1 つ登録: `group.tech.web-apps.kanaria`
-   2. App IDs を 3 つ登録（Explicit）: `tech.web-apps.kanaria`、`tech.web-apps.kanaria.Keyboard`、`tech.web-apps.wherebook`
-   3. `tech.web-apps.kanaria` と `tech.web-apps.kanaria.Keyboard` の Capabilities で App Groups をオンにし、`group.tech.web-apps.kanaria` を選ぶ（Wherebook は何もオンにしない）
+   2. App IDs を 3 つ登録（Explicit）: `tech.web-apps.kanaria`、`tech.web-apps.kanaria.keyboard`、`tech.web-apps.wherebook`
+   3. `tech.web-apps.kanaria` と `tech.web-apps.kanaria.keyboard` の Capabilities で App Groups をオンにし、`group.tech.web-apps.kanaria` を選ぶ（Wherebook は何もオンにしない）
 2. [App Store Connect](https://appstoreconnect.apple.com/) → アプリ → ＋ → 新規 App を 2 つ。プラットフォーム iOS、言語は日本語、Bundle ID は上の `tech.web-apps.kanaria` と `tech.web-apps.wherebook`、SKU は自由（例 `kanaria`・`wherebook`）。名前は App Store に出す名前（ほかのアプリと重ねられない。使われていたら少し変える）
 3. App Store Connect → ユーザとアクセス → 統合 → App Store Connect API → チームキー → ＋。名前は自由（例 `GitHub Actions`）、アクセスは **Admin**。作ったら次の 3 つを控える: キー ID、画面の上の Issuer ID、.p8 ファイル（**ダウンロードは 1 回だけ**）
+3a. （自動署名の archive は開発用プロファイルも作るため）[Devices](https://developer.apple.com/account/resources/devices/list) に端末を 1 台以上登録する（iPhone の UDID。無いと「No profiles」になることがある）
 4. GitHub → Settings → Environments → New environment → 名前 `testflight`
    1. Deployment branches and tags → Selected branches → `main` だけを足す
    2. Environment secrets に 3 つ足す: `ASC_KEY_ID`（キー ID）、`ASC_ISSUER_ID`（Issuer ID）、`ASC_KEY_P8`（.p8 をテキストで開いた中身すべて。`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで）
@@ -94,7 +96,7 @@ API でできること・手でやること（Apple の説明で確かめたこ�
 うまくいかないとき:
 
 - 「cloud-managed distribution certificates」の権限エラー: キーの役割が Admin か確かめる。Admin でも出るときは、Apple 側の権限の更新が要った例がある（[Forums 810658](https://developer.apple.com/forums/thread/810658)、Developer Technical Support に連絡して直った）
-- 「No profiles for ...」: 手順 1 の App ID と App Group がそろっているか、チーム ID が合っているかを確かめる
+- 「No profiles for ...」: Devices に端末が 1 台も無いか、手順 1 の App ID と App Group（大文字小文字まで）がそろっているか、チーム ID が合っているかを確かめる
 - 「No suitable application records were found」: 手順 2 のアプリが無いか、Bundle ID が違う
 
 - Xcode: 2026-04-28 から、App Store Connect に送るアプリは Xcode 26 以降・iOS 26 SDK 以降でのビルドが必要（[Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a)）。いまの CI は入っている最新の Xcode（27）を使うので満たす。最低 OS は iOS 17.0 で、求められている iOS 13 以上を満たす
