@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// 位置の記録を、時間から・地図から調べる
+/// Look up location records by time and by map
 struct LocationLogView: View {
     enum Tab: String, CaseIterable {
         case time = "時間から"
@@ -30,7 +30,7 @@ struct LocationLogView: View {
                     TimelineSearchView(start: $start, end: $end)
                 case .place:
                     PlaceSearchView { interval in
-                        // その時間帯の前後 30 分を、時間からの画面で開く
+                        // Open the by-time screen with 30 minutes before and after that time range
                         start = interval.start.addingTimeInterval(-30 * 60)
                         end = interval.end.addingTimeInterval(30 * 60)
                         tab = .time
@@ -53,24 +53,24 @@ struct LocationLogView: View {
     }
 }
 
-// MARK: - 時間から
+// MARK: - By time
 
-/// 期間を選ぶと、その間の移動を地図に、滞在と移動を一覧に出す
+/// Pick a period to show the movement during it on the map, and the stays and movements in a list
 struct TimelineSearchView: View {
     @Binding var start: Date
     @Binding var end: Date
 
     @State private var result = TimelineResult()
     @State private var position: MapCameraPosition = .automatic
-    /// スライダーで選んでいる時刻（さわるまでは nil で、地図に印を出さない）
+    /// The time chosen with the slider (nil until touched, and no marker is shown on the map)
     @State private var scrubTime: Date?
-    /// 一覧の引き出しの段階
+    /// The stage of the list drawer
     @State private var sheet: SheetDetent = .half
-    /// 取っ手を引いている間の高さの変化（上に引くとプラス）
+    /// The change in height while the handle is being dragged (positive when pulled up)
     @State private var dragOffset: CGFloat = 0
 
     enum SheetDetent: CaseIterable {
-        /// 取っ手だけ（地図を大きく見る）
+        /// Handle only (to see the map large)
         case collapsed
         case half
         case expanded
@@ -86,7 +86,7 @@ struct TimelineSearchView: View {
         }
     }
 
-    /// 一覧の上の取っ手。上下に引くか、タップで段階を切り替える
+    /// The handle above the list. Switch stages by dragging up or down, or by tapping
     private func sheetHandle(available: CGFloat) -> some View {
         Capsule()
             .fill(Color.secondary.opacity(0.5))
@@ -103,7 +103,7 @@ struct TimelineSearchView: View {
                         dragOffset = clamped - current
                     }
                     .onEnded { value in
-                        // 指を離した高さ（勢いも少し足す）に一番近い段階に合わせる
+                        // Snap to the stage closest to the height where the finger lifted (adding some momentum)
                         let target = sheetHeight(in: available) - value.predictedEndTranslation.height
                         let nearest = SheetDetent.allCases.min {
                             abs(sheetHeight(in: available, for: $0) - target)
@@ -150,7 +150,7 @@ struct TimelineSearchView: View {
             .padding(.horizontal)
             .padding(.bottom, 8)
 
-            // 地図の上に、引き出しのように一覧を重ねる。一覧の上の取っ手を下に引くと地図が大きくなる
+            // Overlay the list on the map like a drawer. Pulling the handle above the list down makes the map larger
             GeometryReader { geometry in
                 let height = sheetHeight(in: geometry.size.height)
                 ZStack(alignment: .bottom) {
@@ -161,7 +161,7 @@ struct TimelineSearchView: View {
                         }
                         ForEach(result.rows) { row in
                             if let coordinate = row.coordinate {
-                                // 印には、いつからいつまでいたかを出す
+                                // The marker shows from when to when the person was there
                                 Marker(
                                     LocationQueries.rangeText(from: row.start, to: row.end, showsDate: spansMultipleDays),
                                     coordinate: coordinate
@@ -179,7 +179,7 @@ struct TimelineSearchView: View {
                             }
                         }
                     }
-                    // 一覧に隠れている分だけ、地図の中身を上に寄せる
+                    // Shift the map's content up by the amount hidden by the list
                     .safeAreaPadding(.bottom, height)
 
                     VStack(spacing: 0) {
@@ -215,12 +215,12 @@ struct TimelineSearchView: View {
                     .listStyle(.plain)
                     }
                     .frame(height: height + dragOffset, alignment: .top)
-                    // 地図は画面の下端（タブバーの裏）まで描かれるので、引き出しの背景も下端まで伸ばして隠す
+                    // The map is drawn down to the bottom of the screen (behind the tab bar), so extend the drawer's background to the bottom to hide it
                     .background(
                         UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
                             .fill(Color(uiColor: .systemBackground))
                             .shadow(color: .black.opacity(0.15), radius: 6, y: -1)
-                            // iOS 27 では右側（タブの列）の下まで地図が描かれるので、横にも伸ばして隠す
+                            // On iOS 27 the map is drawn under the right side (the tab column) too, so extend it sideways to hide it
                             .ignoresSafeArea(edges: [.bottom, .horizontal])
                     )
                 }
@@ -231,7 +231,7 @@ struct TimelineSearchView: View {
         .onChange(of: end) { _, _ in reload() }
     }
 
-    /// 時刻を動かして、その時刻にいた場所を地図に出すスライダー
+    /// A slider that moves the time and shows on the map where the person was at that time
     @ViewBuilder
     private var scrubber: some View {
         if let first = result.samples.first?.time, let last = result.samples.last?.time, first < last {
@@ -283,19 +283,19 @@ struct TimelineSearchView: View {
     }
 }
 
-// MARK: - 地図から
+// MARK: - By map
 
-/// 地図の中心の近くにいた時間帯を探す
+/// Find the periods when the person was near the center of the map
 struct PlaceSearchView: View {
     let onSelect: (DateInterval) -> Void
 
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var center: CLLocationCoordinate2D?
     @State private var radius: Double = 200
-    /// nil はまだ探していない
+    /// nil means not searched yet
     @State private var results: [DateInterval]?
 
-    /// 地図の縦 1 pt が何 m か（範囲の円の大きさを決めるのに使う）
+    /// How many meters one vertical point of the map is (used to decide the size of the range circle)
     @State private var metersPerPoint: Double?
 
     private static let radiusChoices: [Double] = [100, 200, 500, 1000]
@@ -303,9 +303,9 @@ struct PlaceSearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 探す範囲の円は、地図の中身としてではなく上に重ねて描く。
-            // 地図の中身に入れると「円が動く → 地図が円に合わせて動く → 中心が変わる → 円が動く」と
-            // 繰り返して固まる
+            // The search-range circle is drawn overlaid on top, not as map content.
+            // If it were map content, it would loop "the circle moves → the map moves to fit the circle → the center changes → the circle moves"
+            // and freeze
             Map(position: $position) {
                 UserAnnotation()
             }
@@ -322,7 +322,7 @@ struct PlaceSearchView: View {
                             .overlay(Circle().stroke(.blue, lineWidth: 1))
                             .frame(width: diameter, height: diameter)
                     }
-                    // 地図の中心（ここを基準に探す）
+                    // The map's center (searches are based on this)
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.blue)
@@ -379,7 +379,7 @@ struct PlaceSearchView: View {
     }
 
     private func detail(_ interval: DateInterval) -> String {
-        // 1 点だけのときは、通りかかっただけ
+        // With only one point, the person was just passing by
         if interval.duration < 60 {
             return "\(LocationQueries.timeText(interval.start)) ごろ通過"
         }

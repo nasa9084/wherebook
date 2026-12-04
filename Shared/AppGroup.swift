@@ -1,24 +1,24 @@
 import Foundation
 
-/// アプリ本体と拡張機能（キーボードなど）で共有する保存先（すべての capsulet で1つの App Group を使う）。
-/// 分けたアプリ（キーボードのアプリ）では、そのアプリと拡張機能だけの App Group になる。
-/// App Group を持たないアプリ（NO_APP_GROUP を付けてビルドするもの）は、アプリの中の UserDefaults を使う
+/// Storage shared by the app and its extensions (such as the keyboard) (all capsulets use one App Group).
+/// For split-out apps (the keyboard app), it is an App Group of just that app and its extension.
+/// An app without an App Group (built with NO_APP_GROUP) uses the UserDefaults inside the app
 enum AppGroup {
     static let baseBundleID = "com.nasa9084.capsulets"
-    /// 拡張機能の Bundle ID の末尾（本体の Bundle ID に戻すために外す）。
-    /// ".keyboard"（小文字）は Kanaria の拡張機能。Apple に登録した App ID は大文字小文字まで合わせる必要があり、
-    /// 登録したのが小文字だったので、Kanaria の拡張機能は小文字にしている。Capsulets 本体の拡張機能は ".Keyboard"
+    /// The suffix of an extension's Bundle ID (stripped to get back to the main app's Bundle ID).
+    /// ".keyboard" (lowercase) is the Kanaria extension. An App ID registered with Apple must match exactly, including case,
+    /// and the one registered was lowercase, so Kanaria's extension uses lowercase. The Capsulets main app's extension is ".Keyboard"
     static let extensionBundleSuffixes = [".Keyboard", ".keyboard", ".Widgets"]
 
-    /// SideStore は Bundle ID と App Group ID の末尾に Team ID を付けて署名し直す。
-    /// （例: com.nasa9084.capsulets.ABCDE12345 / group.com.nasa9084.capsulets.ABCDE12345）
-    /// 実行中の Bundle ID から App Group ID を組み立てれば、どちらの環境でも一致する。
+    /// SideStore re-signs with the Team ID appended to the Bundle ID and the App Group ID.
+    /// (Example: com.nasa9084.capsulets.ABCDE12345 / group.com.nasa9084.capsulets.ABCDE12345)
+    /// Building the App Group ID from the running Bundle ID gives a match in either environment.
     static var id: String {
         groupID(forBundleID: Bundle.main.bundleIdentifier ?? baseBundleID)
     }
 
-    /// Bundle ID から App Group ID を組み立てる（拡張機能の Bundle ID なら、末尾を外して本体のものにする）。
-    /// 末尾の比較は大文字小文字を区別する
+    /// Build the App Group ID from a Bundle ID (for an extension's Bundle ID, strip the suffix to get the main app's).
+    /// The suffix comparison is case-sensitive
     static func groupID(forBundleID bundleID: String) -> String {
         var id = bundleID
         for suffix in extensionBundleSuffixes where id.hasSuffix(suffix) {
@@ -30,7 +30,7 @@ enum AppGroup {
 
     static var defaults: UserDefaults {
         #if NO_APP_GROUP
-        // 共有する拡張機能がないので、App Group は付けていない
+        // There is no extension to share with, so no App Group is attached
         return .standard
         #else
         return UserDefaults(suiteName: id) ?? .standard
@@ -38,7 +38,7 @@ enum AppGroup {
     }
 }
 
-/// capsulet ごとにキーの接頭辞を付けて、同じ UserDefaults の中で名前がぶつからないようにする
+/// Prefix keys per capsulet so names do not collide within the same UserDefaults
 struct CapsuletStorage {
     let prefix: String
 

@@ -1,7 +1,7 @@
 import XCTest
 @testable import AppTestHost
 
-/// 足あとのバックアップの書き出し・読み込み
+/// Exporting and importing Ashiato backups
 final class LocationBackupTests: LocationStoreTestCase {
     private func samplePoints() -> [LocationBackup.Point] {
         [
@@ -22,7 +22,7 @@ final class LocationBackupTests: LocationStoreTestCase {
         LocationBackup(exportedAt: time(200), points: samplePoints(), visits: sampleVisits())
     }
 
-    /// 比べやすい形（ミリ秒に丸めた時刻）
+    /// A form that is easy to compare (times rounded to milliseconds)
     private func summary(_ backup: LocationBackup) -> [String] {
         func ms(_ seconds: Double?) -> String { seconds.map { String(Int64(($0 * 1000).rounded())) } ?? "-" }
         return backup.points.map { "P \(ms($0.t)) \($0.lat) \($0.lon) \($0.acc) \($0.bg)" }
@@ -37,7 +37,7 @@ final class LocationBackupTests: LocationStoreTestCase {
         XCTAssertEqual(read.version, 1)
     }
 
-    /// gzip の最後の 4 バイトは、伸ばしたあとの大きさ（ほかのツールでも開ける形か）
+    /// The last 4 bytes of gzip are the size after decompression (to check it is a form other tools can open)
     func testGzipTrailerHasOriginalSize() throws {
         let json = try JSONEncoder().encode(backup())
         let data = try backup().fileData()
@@ -83,14 +83,14 @@ final class LocationBackupTests: LocationStoreTestCase {
         XCTAssertEqual(store.pointCount, 2)
     }
 
-    /// バックアップの中で同じ時刻が重なっていても、1 件だけ入れる
+    /// Even if the same time appears twice in a backup, only one is added
     func testDuplicatesInsideBackupAreAddedOnce() throws {
         let points = samplePoints() + samplePoints()
         let added = try store.merge(LocationBackup(exportedAt: time(0), points: points, visits: []))
         XCTAssertEqual(added.points, 2)
     }
 
-    // MARK: - 読めないファイル
+    // MARK: - Unreadable files
 
     private func assertNotBackup(_ data: Data, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertThrowsError(try LocationBackup(fileData: data), message, file: file, line: line) { error in
@@ -109,8 +109,8 @@ final class LocationBackupTests: LocationStoreTestCase {
     func testTruncatedGzipIsNotBackup() throws {
         let data = try backup().fileData()
         assertNotBackup(data.prefix(12), "ヘッダだけ")
-        // 読めないことは伝わる（落ちない）が、notBackup ではなく Compression の invalidData がそのまま出る。
-        // 画面には「読めませんでした: <iOS の英語のエラー文>」と出る
+        // That it cannot be read is conveyed (no crash), but Compression's invalidData comes out as is, not notBackup.
+        // The screen shows "Could not read: <iOS's English error message>"
         assertNotBackup(data.prefix(data.count / 2), "途中まで")
         assertNotBackup(data.dropLast(8), "最後の 8 バイトなし")
     }
@@ -125,11 +125,11 @@ final class LocationBackupTests: LocationStoreTestCase {
 
     func testGzipWithExtraHeaderIsNotBackup() throws {
         var data = try backup().fileData()
-        data[3] = 0x08 // ファイル名つき（このアプリは書き出さない形）
+        data[3] = 0x08 // With a file name (a form this app does not export)
         assertNotBackup(data, "追加のヘッダつき")
     }
 
-    // MARK: - おかしな値の記録
+    // MARK: - Records with abnormal values
 
     func testSanitizeDropsBrokenRecordsAndCountsThem() throws {
         let good = samplePoints()[0]
@@ -160,13 +160,13 @@ final class LocationBackupTests: LocationStoreTestCase {
         XCTAssertEqual(clean.points.count, 1)
         XCTAssertEqual(clean.visits.count, 2)
         XCTAssertEqual(dropped, 9 + 4)
-        // 残ったものは、そのまま保存しても落ちない
+        // What remains does not crash even when saved as is
         _ = try store.merge(clean)
         XCTAssertEqual(store.pointCount, 1)
         XCTAssertEqual(store.visitCount, 2)
     }
 
-    /// 書き換えられたファイル（JSON には NaN は書けないが、とても大きい数は書ける）
+    /// A tampered file (NaN cannot be written in JSON, but a very large number can)
     func testFileWithHugeNumbersIsReadAndSanitized() throws {
         let json = """
         {"version":1,"exportedAt":1768003200,

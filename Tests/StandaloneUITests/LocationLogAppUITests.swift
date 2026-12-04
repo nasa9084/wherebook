@@ -1,9 +1,9 @@
 import XCTest
 
-/// 足あとのアプリ（LocationLogApp）が起動して、最初の画面が出るか。
-/// 記録は「記録しない」から始まるので、起動しただけでは位置情報の許可を求めない
+/// Whether the Ashiato app (LocationLogApp) launches and shows its first screen.
+/// Recording starts from "do not record", so merely launching does not ask for location permission
 final class LocationLogAppUITests: XCTestCase {
-    /// 位置情報の許可のダイアログは、アプリではなくホーム画面（SpringBoard）のものとして出る
+    /// The location permission dialog appears as the home screen's (SpringBoard), not the app's
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     private func assertNoPermissionDialog(_ when: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -17,7 +17,7 @@ final class LocationLogAppUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars["足あと"].waitForExistence(timeout: 30), "足あとの画面が出ない")
         assertNoPermissionDialog("起動したとき")
-        // 設定の画面では「記録しない」が選ばれている（その説明が出る）。開いても許可は求めない
+        // The settings screen has "do not record" selected (its explanation appears). Opening it does not ask for permission
         app.buttons["設定"].firstMatch.tap()
         XCTAssertTrue(
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "位置を記録しません")).firstMatch

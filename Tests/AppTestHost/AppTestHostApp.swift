@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// アプリ本体の画面のテスト用のアプリ（配布はしない）。
-/// Capsulets.app と同じ画面を、キーボード拡張機能と位置の記録の開始なしで出す
+/// An app for testing the app's own screens (not distributed).
+/// It shows the same screens as Capsulets.app, without the keyboard extension and without starting location recording
 @main
 struct AppTestHostApp: App {
     private let environment = ProcessInfo.processInfo.environment
 
     init() {
-        // 画面を作る前に、前回のテストで保存したデータを消し、UI テストが渡したデータを入れる
+        // Before building the screen, delete the data saved by the previous test and put in the data the UI test passed
         AppTestSetup.apply(ProcessInfo.processInfo.environment)
     }
 
     var body: some Scene {
         WindowGroup {
-            // CAPSULET: 出す capsulet の id（ユニットテストのときは何も出さない）
+            // CAPSULET: the id of the capsulet to show (shows nothing for unit tests)
             if let id = environment["CAPSULET"], let capsulet = CapsuletRegistry.capsulet(id: id) {
                 capsulet.makeView()
             } else {
@@ -23,10 +23,10 @@ struct AppTestHostApp: App {
     }
 }
 
-/// UI テストから起動時に渡す設定（環境変数）
+/// Settings passed from the UI test at launch (environment variables)
 enum AppTestSetup {
     static func apply(_ environment: [String: String]) {
-        // KEEP_DATA=1 のときは、前回の起動で保存したものを残す（保存されたかを確かめるため）
+        // When KEEP_DATA=1, keep what was saved by the previous launch (to check that it was saved)
         if environment["KEEP_DATA"] != "1" {
             let defaults = AppGroup.defaults
             for key in defaults.dictionaryRepresentation().keys
@@ -35,18 +35,18 @@ enum AppTestSetup {
             }
             KeyboardLog.clear()
         }
-        // SNIPPETS: 定型文（| 区切り）
+        // SNIPPETS: snippets (separated by |)
         if let snippets = environment["SNIPPETS"] {
             SnippetStore.save(snippets.split(separator: "|").map { Snippet(text: String($0)) })
         }
-        // USER_DICTIONARY: ユーザー辞書の単語（「表記=よみ」を | 区切り）
+        // USER_DICTIONARY: user dictionary words ("written form=reading", separated by |)
         if let words = environment["USER_DICTIONARY"] {
             UserDictionaryStore.save(words.split(separator: "|").compactMap { pair in
                 let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
                 return parts.count == 2 ? UserDictionaryEntry(word: parts[0], reading: parts[1]) : nil
             })
         }
-        // LOG_LINES: キーボードのログに書いておく行（| 区切り）
+        // LOG_LINES: lines to write into the keyboard log beforehand (separated by |)
         if let lines = environment["LOG_LINES"] {
             for line in lines.split(separator: "|") {
                 KeyboardLog.add(String(line))

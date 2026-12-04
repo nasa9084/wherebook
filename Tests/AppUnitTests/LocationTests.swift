@@ -2,11 +2,11 @@ import CoreLocation
 import XCTest
 @testable import AppTestHost
 
-/// テストの土台。足あとの記録を空にしてから始める
+/// The test base. Start with Ashiato's records emptied
 @MainActor
 class LocationStoreTestCase: XCTestCase {
     var store: LocationStore { LocationStore.shared }
-    /// 基準の時刻（2026/1/10 0:00 UTC）
+    /// The reference time (2026/1/10 0:00 UTC)
     let base = Date(timeIntervalSince1970: 1_768_003_200)
 
     override func setUp() async throws {
@@ -21,7 +21,7 @@ class LocationStoreTestCase: XCTestCase {
         base.addingTimeInterval(minutes * 60)
     }
 
-    /// 札幌駅あたりから、北へ meters 進んだ点
+    /// A point meters north of around Sapporo Station
     func coordinate(north meters: Double) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: 43.0687 + meters / 111_000, longitude: 141.3508)
     }
@@ -46,8 +46,8 @@ class LocationStoreTestCase: XCTestCase {
     }
 }
 
-/// 期間で調べたときの、滞在と移動の行。
-/// 続けて同じ場所にいた滞在をまとめる処理は、場所の名前ではなく距離で比べる形に変わる予定なので、まだ確かめない
+/// The stay and movement rows when looked up by period.
+/// The processing that merges consecutive stays at the same place is planned to change to compare by distance, not place name, so it is not checked yet
 final class TimelineQueryTests: LocationStoreTestCase {
     private func timeline() -> TimelineResult {
         try? store.modelContext.save()
@@ -73,7 +73,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
         XCTAssertEqual(rows[2].start, time(110))
     }
 
-    /// iOS がまれに届ける「出発が到着より前」の滞在は飛ばす
+    /// A stay iOS rarely delivers whose departure is before its arrival is skipped
     func testVisitDepartingBeforeArrivalIsSkipped() {
         addVisit(from: 0, to: 60)
         addVisit(from: 120, to: 90, north: 5000)
@@ -82,7 +82,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
         XCTAssertEqual(rows.first?.start, time(0))
     }
 
-    /// 前の版で「滞在中」のまま残った滞在は、次の滞在に着いた時点で終わったことにする
+    /// A stay left "ongoing" by an earlier version is treated as ended when the next stay arrives
     func testOpenVisitEndsAtNextArrival() {
         addVisit(from: 0, to: nil)
         addVisit(from: 90, to: 120, north: 2000)
@@ -99,7 +99,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
         XCTAssertEqual(rows[0].detail, "滞在中")
     }
 
-    /// ほとんど動いていない（100 m 未満）ものは、誤差の揺れなので移動として出さない
+    /// Things that barely moved (under 100 m) are error jitter, so they are not shown as movement
     func testJitterIsNotAMove() {
         addVisit(from: 0, to: 60)
         addPoint(at: 70, north: 0)
@@ -133,7 +133,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
         addPoint(at: 210, north: 20)
         try? store.modelContext.save()
         let stays = LocationQueries.stays(near: coordinate(north: 0), radius: 200)
-        // 新しい順。滞在と、近くの点のまとまり
+        // Newest first. Stays and groups of nearby points
         XCTAssertEqual(stays.count, 2)
         XCTAssertEqual(stays[0].start, time(200))
         XCTAssertEqual(stays[0].end, time(210))
@@ -142,7 +142,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
     }
 }
 
-/// 時間のスライダーで使う「その時刻にいた場所」
+/// "The place the person was at that time", used by the time slider
 final class TimelineCoordinateTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_768_003_200)
 
@@ -174,7 +174,7 @@ final class TimelineCoordinateTests: XCTestCase {
         XCTAssertEqual(latitude(result, at: 4) ?? 0, 44, accuracy: 1e-9)
     }
 
-    /// 記録が 10 分以上あいている間は、あく前の場所にいたことにする
+    /// While the records are 10 minutes or more apart, the person is assumed to have stayed where they were before the gap
     func testLongGapStaysAtPreviousPlace() {
         let result = TimelineResult(samples: [sample(0, 43), sample(30, 44)])
         XCTAssertEqual(latitude(result, at: 15), 43)
@@ -202,7 +202,7 @@ final class TimelineCoordinateTests: XCTestCase {
     }
 }
 
-/// 表示用の文字。壊れた記録（とても大きい数・数でない値）でも落ちないこと
+/// Display strings. Must not crash even with corrupted records (very large numbers or non-numeric values)
 @MainActor
 final class LocationTextTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_768_003_200)
@@ -257,9 +257,9 @@ final class LocationTextTests: XCTestCase {
     }
 }
 
-/// 位置と滞在の保存（重複の取り除き）
+/// Saving locations and stays (removing duplicates)
 final class LocationStoreRecordingTests: LocationStoreTestCase {
-    /// テストごとに離れた時刻を使う（直前に保存した点の時刻をストアが覚えているため）
+    /// Use well-separated times for each test (the store remembers the time of the last saved point)
     private static var day = 0
 
     private func location(at date: Date) -> CLLocation {
@@ -286,7 +286,7 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
         let start = uniqueBase()
         store.add(FakeVisit(arrival: start, departure: .distantFuture, coordinate: coordinate(north: 0)))
         XCTAssertEqual(store.visitCount, 1)
-        // 「離れた」の通知は、同じ到着時刻（保存のずれ込みで少しずれることもある）で届く
+        // The "departed" notification arrives with the same arrival time (it may differ slightly because of save drift)
         store.add(FakeVisit(arrival: start.addingTimeInterval(20), departure: start.addingTimeInterval(3600), coordinate: coordinate(north: 0)))
         XCTAssertEqual(store.visitCount, 1)
         let visits = store.visits(from: start.addingTimeInterval(-60), to: start.addingTimeInterval(7200))
@@ -314,7 +314,7 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
     }
 }
 
-/// CLVisit は作れないので、値を差し替えた子クラスで iOS からの通知をまねる
+/// A CLVisit cannot be created, so imitate iOS notifications with a subclass that overrides the values
 final class FakeVisit: CLVisit {
     private let arrival: Date
     private let departure: Date

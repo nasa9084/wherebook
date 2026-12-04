@@ -1,12 +1,12 @@
 import CoreLocation
 import SwiftUI
 
-/// 位置をバックグラウンドで記録する。アプリの起動時（iOS に裏で起こされたときも含む）に start() を呼ぶ
+/// Records location in the background. Call start() when the app launches (including when iOS wakes it in the background)
 @MainActor
 final class LocationRecorder: NSObject, ObservableObject {
     static let shared = LocationRecorder()
 
-    /// 記録の細かさ。下に行くほど細かく、バッテリーを使う
+    /// Recording detail. The further down, the finer and the more battery it uses
     enum Mode: String, CaseIterable, Identifiable {
         case off
         case visits
@@ -60,7 +60,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         apply()
     }
 
-    /// 今の設定と許可に合わせて、記録を始め直す
+    /// Restart recording to match the current setting and permission
     private func apply() {
         manager.stopMonitoringVisits()
         manager.stopMonitoringSignificantLocationChanges()
@@ -71,7 +71,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         }
         manager.startMonitoringVisits()
         if mode != .visits {
-            // 基地局が変わるくらい動いたときに届く。アプリが終了していても iOS が裏で起こしてくれる
+            // Delivered when the device moves about as far as a cell tower change. iOS wakes the app in the background even if it has been terminated
             manager.startMonitoringSignificantLocationChanges()
         }
         if mode == .detailed {
@@ -79,21 +79,21 @@ final class LocationRecorder: NSObject, ObservableObject {
         }
     }
 
-    // MARK: - 「通った道まで」（iOS 17 の CLLocationUpdate）
+    // MARK: - "Down to the path taken" (iOS 17 CLLocationUpdate)
 
-    /// これ以上動いたら記録する距離（m）
+    /// Record when the device moves farther than this distance (m)
     private static let movementThreshold: CLLocationDistance = 20
 
-    /// 裏でも位置を受け取り続けるためのセッション。持っている間だけ有効
+    /// A session for continuing to receive location in the background. Active only while it is held
     private var backgroundSession: CLBackgroundActivitySession?
     private var liveTask: Task<Void, Never>?
-    /// 最後に記録した位置
+    /// The last recorded location
     private var anchor: CLLocation?
-    /// iOS が「止まっている」と判断して GPS を休ませているか（表示用）
+    /// Whether iOS has judged the device to be stationary and rested the GPS (for display)
     @Published private(set) var isStationary = false
 
-    /// 位置の更新を受け取り始める。止まったら iOS が GPS を休ませ、動き出したら自動で再開する。
-    /// 止まっているかの判断は iOS がモーションセンサーで行うので、アプリにモーションの許可は要らない
+    /// Start receiving location updates. When stationary, iOS rests the GPS, and it resumes automatically when movement starts.
+    /// iOS judges stationarity with the motion sensors, so the app needs no motion permission
     private func startLiveUpdates() {
         backgroundSession = CLBackgroundActivitySession()
         liveTask = Task { [weak self] in
@@ -103,7 +103,7 @@ final class LocationRecorder: NSObject, ObservableObject {
                     self.handleLiveUpdate(update)
                 }
             } catch {
-                // 受け取りが終わった。次に apply() が呼ばれたときに始め直す
+                // Receiving ended. It will start again the next time apply() is called
             }
         }
     }
@@ -123,7 +123,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         guard let location = update.location,
               location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50
         else { return }
-        // 前に記録した点から、誤差より大きく離れたときだけ記録する
+        // Record only when farther from the previously recorded point than the error
         if let anchor, location.distance(from: anchor) < max(Self.movementThreshold, location.horizontalAccuracy) {
             return
         }
@@ -131,7 +131,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         record(location)
     }
 
-    /// 許可を 1 段ずつ求める（使用中のみ → 常に）
+    /// Ask for permission one level at a time (While Using → Always)
     func requestAuthorizationIfNeeded() {
         switch authorization {
         case .notDetermined:
@@ -144,7 +144,7 @@ final class LocationRecorder: NSObject, ObservableObject {
     }
 
     private func record(_ location: CLLocation) {
-        // 誤差が大きすぎる点と、古すぎる点は捨てる
+        // Discard points whose error is too large and points that are too old
         let maxAccuracy: Double = mode == .detailed ? 100 : 3000
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= maxAccuracy,
               abs(location.timestamp.timeIntervalSinceNow) < 24 * 60 * 60
@@ -159,7 +159,7 @@ extension LocationRecorder: CLLocationManagerDelegate {
         MainActor.assumeIsolated {
             let previous = authorization
             authorization = status
-            // 「使用中のみ」をもらえたら、続けて「常に」を求める
+            // Once "While Using" is granted, ask for "Always" next
             if status == .authorizedWhenInUse, previous == .notDetermined, mode != .off {
                 self.manager.requestAlwaysAuthorization()
             }
@@ -169,7 +169,7 @@ extension LocationRecorder: CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         MainActor.assumeIsolated {
-            // 「通った道まで」の細かい点は CLLocationUpdate から受け取る。ここに届くのは大きな移動の通知
+            // The fine points of "down to the path taken" are received from CLLocationUpdate. What arrives here is the notification of a large movement
             for location in locations {
                 record(location)
             }
@@ -183,6 +183,6 @@ extension LocationRecorder: CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // 一時的に位置が取れないだけのことが多いので、何もしない（次の通知を待つ）
+        // This is often just a temporary failure to get location, so do nothing (wait for the next notification)
     }
 }

@@ -1,15 +1,15 @@
 #!/bin/bash
-# テストを iPhone のシミュレータで動かす。引数はスイートの名前（複数可）:
-#   unit        ロジックのテスト（KeyboardUnitTests, AppUnitTests）
-#   smoke       UI テストのうち、PR のたびに動かす少数（KeyboardSmokeUITests, AppSmokeUITests）
-#   keyboard-ui キーボードの UI テストすべて
-#   app-ui      アプリ本体の画面の UI テストすべて
-#   ui          keyboard-ui と app-ui
-#   standalone-ui 分けたアプリ（CapsuletsLite・足あと・キーボード）の起動の確かめ。別のスキーム StandaloneTests でビルドする
-#   extension-e2e-touch / extension-e2e-flick / extension-e2e-dictionary  extension-e2e のうち、押せる範囲のテスト / 隣のキーまでのフリックのテスト / ユーザー辞書のテストだけ
-#   extension-e2e 本物のキーボード拡張機能を Capsulets の欄で使う（スキーム ExtensionE2E）。シミュレータの設定でキーボードを有効にしてから動かす
-#   all         unit と ui と standalone-ui と extension-e2e
-# ビルドは最初に 1 回だけ行い（build-for-testing）、選んだスイートをまとめて test-without-building で動かす
+# Run the tests on an iPhone simulator. Arguments are suite names (one or more):
+#   unit        logic tests (KeyboardUnitTests, AppUnitTests)
+#   smoke       the few UI tests that run on every PR (KeyboardSmokeUITests, AppSmokeUITests)
+#   keyboard-ui all keyboard UI tests
+#   app-ui      all UI tests for the app's screens
+#   ui          keyboard-ui and app-ui
+#   standalone-ui launch checks for the split-out apps (CapsuletsLite, location log, keyboard). Built with a separate scheme, StandaloneTests
+#   extension-e2e-touch / extension-e2e-flick / extension-e2e-dictionary  only the tappable part of extension-e2e / the flick test up to the neighboring key / the user dictionary test
+#   extension-e2e uses the real keyboard extension in a Capsulets text field (scheme ExtensionE2E). Enable the keyboard in the simulator settings before running
+#   all         unit, ui, standalone-ui and extension-e2e
+# Build once up front (build-for-testing), then run the chosen suites together with test-without-building
 set -euo pipefail
 
 suites=()
@@ -44,7 +44,7 @@ summary() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$1" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
-# 入っている中でいちばん新しい iOS の、最初の iPhone を使う
+# Use the first iPhone of the newest installed iOS
 UDID=$(xcrun simctl list devices available -j | jq -r '
   [.devices | to_entries[] | select(.key | contains("iOS")) ]
   | sort_by(.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a | tonumber), (.b | tonumber)])
@@ -52,7 +52,7 @@ UDID=$(xcrun simctl list devices available -j | jq -r '
 xcrun simctl list devices available | grep "$UDID"
 xcrun simctl list runtimes
 
-# xcodebuild の細かい出力（コンパイルのコマンドなど）は省く
+# Omit xcodebuild's verbose output (compile commands and so on)
 quiet() {
   grep --line-buffered -vE "^\s*(Compile|SwiftCompile|SwiftDriver|Ld |CodeSign|ProcessInfoPlist|Copy|CpResource|builtin-|cd |export |/Applications/Xcode|SwiftEmitModule|SwiftMergeGeneratedHeaders|ExtractAppIntentsMetadata|write-file|mkdir|Touch|RegisterExecutionPolicyException|Validate|GenerateAssetSymbols|ScanDependencies|ClangStatCache|SwiftExplicitDependency|ProcessProductPackaging|EmitSwiftModule|CreateBuildDirectory|GenerateDSYMFile|Linking|Signing)" || true
 }
@@ -75,7 +75,7 @@ t=$SECONDS
 xcodebuild build-for-testing "${common[@]}" -resultBundlePath build/build.xcresult 2>&1 | quiet
 summary "- ビルド: $((SECONDS - t)) 秒"
 if [ "$wants_standalone" = true ]; then
-  # 同じ derivedDataPath なので、変換エンジンなどは上のビルドの分をそのまま使う
+  # Same derivedDataPath, so the conversion engine and the rest are reused from the build above
   t=$SECONDS
   xcodebuild build-for-testing "${standalone[@]}" -resultBundlePath build/build-standalone.xcresult 2>&1 | quiet
   summary "- 分けたアプリ（CapsuletsLite・足あと）のビルド: $((SECONDS - t)) 秒"
@@ -90,14 +90,14 @@ if [ "$wants_e2e" = true ]; then
   summary "- Capsulets（キーボード拡張機能入り）のビルド: $((SECONDS - t)) 秒"
 fi
 
-# シミュレータはビルドが終わってから起動する。初回の起動はマシンを数分使い切るので、
-# ビルドと同時に起動すると、ビルドが 2 分から 18 分に延びた（どちらにしても待つ時間は変わらない）
+# Boot the simulator after the build finishes. The first boot uses up the machine for a few minutes,
+# and booting during the build stretched it from 2 to 18 minutes (the total wait is the same either way)
 t=$SECONDS
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 summary "- シミュレータの起動: $((SECONDS - t)) 秒"
-# ユニットテストと UI テストは別々の xcodebuild で動かす。続けて 1 回で動かすと、ユニットテストを載せていた
-# テスト用アプリがまだ終わりきっていないうちに UI テストが同じアプリを起動しようとして、最初の起動に失敗することがあった
+# Run unit tests and UI tests in separate xcodebuild invocations. Running them back to back in one go sometimes failed the first launch:
+# the UI test tried to launch the same app while the test app that hosted the unit tests had not fully exited yet
 run_group() {
   local name="$1"
   shift
@@ -109,8 +109,8 @@ run_group() {
   local t=$SECONDS
   local result=0
   local retry=()
-  # UI テストは、シミュレータがまれにアプリを起動できない（does not have a process ID）ことがあるので、
-  # 失敗したテストだけもう 1 回動かす。本当の失敗は 2 回とも失敗するので、見逃さない
+  # The simulator occasionally fails to launch the app in UI tests (does not have a process ID),
+  # so rerun only the failed tests once. A real failure fails both times, so it is not missed
   if [ "${name#ui-}" != "$name" ]; then retry=(-retry-tests-on-failure -test-iterations 2); fi
   local scheme=("${common[@]}")
   if [ "$name" = ui-standalone-ui ]; then scheme=("${standalone[@]}"); fi
@@ -125,8 +125,8 @@ run_group() {
   else
     summary "- ${name}（$*）: **失敗**、$((SECONDS - t)) 秒 （アプリの準備を含む）"
   fi
-  # テストのバンドルごとの件数と時間（テストそのものにかかった時間）。
-  # アプリのログと同じ行に混ざって出ることがあるので、行の途中からも探す
+  # Per-bundle test counts and times (the time the tests themselves took).
+  # They can be mixed into the same line as app logs, so also search from the middle of a line
   grep -oE "Test Suite '[A-Za-z]+\.xctest' (passed|failed)|Executed [0-9]+ tests?, with [^)]*\) in [0-9.]+ \([0-9.]+\) seconds" \
     "build/$name.log" \
     | awk -F"'" '/^Test Suite/ { bundle = $2; next } bundle != "" { print "  - " bundle ": " $0; bundle = "" }' \
@@ -134,8 +134,8 @@ run_group() {
   return "$result"
 }
 
-# Capsulets を入れて、そのキーボード拡張機能をシミュレータの設定で有効にする（設定アプリを操作しない）。
-# 拡張機能の ID は、ビルドしたものから読む（project.yml で変わっても直さなくてよい）
+# Install Capsulets and enable its keyboard extension in the simulator settings (without driving the Settings app).
+# Read the extension ID from the built product (no need to fix it when project.yml changes)
 enable_extension_keyboard() {
   local app_path
   app_path=$(ls -d build/DerivedData/Build/Products/Debug-iphonesimulator/Capsulets.app)
@@ -145,10 +145,10 @@ enable_extension_keyboard() {
   extension_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$appex/Info.plist")
   summary "- キーボード拡張機能: $extension_id"
   xcrun simctl install "$UDID" "$app_path"
-  # 書く前の全体の領域にあったキーボードの設定（どの名前で入っているかを確かめるため）
+  # The keyboard settings in the global domain from before writing (to check under which names they are installed)
   xcrun simctl spawn "$UDID" defaults read -g 2>/dev/null | grep -iE "keyboard|AppleLanguages|AppleLocale" | head -20 || true
-  # 使えるキーボードを Capsulets のキーボード（と絵文字）だけにして、欄を選んだときに必ずそれが出るようにする。
-  # どこに書けば効くかが iOS の版で違うので、設定アプリの領域と全体の領域（-g）の両方に書く
+  # Limit the available keyboards to the Capsulets keyboard (and emoji) so it always appears when a field is selected.
+  # Where a write takes effect differs by iOS version, so write to both the Settings app's domain and the global domain (-g)
   for domain in com.apple.Preferences -g; do
     xcrun simctl spawn "$UDID" defaults write $domain AppleKeyboards -array "$extension_id" "emoji@sw=Emoji"
     xcrun simctl spawn "$UDID" defaults write $domain AppleKeyboardsExpanded -bool YES
@@ -158,7 +158,7 @@ enable_extension_keyboard() {
   xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool YES
   xcrun simctl spawn "$UDID" defaults read com.apple.Preferences AppleKeyboards || true
   xcrun simctl spawn "$UDID" defaults read com.apple.Preferences 2>/dev/null | grep -iE "keyboard" | head -20 || true
-  # 設定を読み直させるため、シミュレータを起動し直す
+  # Restart the simulator to make it reload the settings
   xcrun simctl shutdown "$UDID"
   xcrun simctl boot "$UDID"
   xcrun simctl bootstatus "$UDID" -b >/dev/null
@@ -171,17 +171,17 @@ for suite in "${suites[@]}"; do
 done
 status=0
 if [ ${#unit[@]} -gt 0 ]; then run_group unit-tests "${unit[@]}" || status=1; fi
-# UI テストはスイートごとに別の xcodebuild で動かす（1 つのスイートでシミュレータの調子が悪くなっても、次に持ち越さない）
+# Run each UI test suite in its own xcodebuild (so a simulator problem in one suite does not carry over to the next)
 for suite in ${ui[@]+"${ui[@]}"}; do
-  # 前のスイートのアプリを終わらせておく
+  # Terminate the app from the previous suite
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.KeyboardTestHost >/dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" com.nasa9084.capsulets.AppTestHost >/dev/null 2>&1 || true
   case "$suite" in extension-e2e*) enable_extension_keyboard || status=1 ;; esac
   case "$suite" in
     keyboard-ui | app-ui)
-      # テストのクラスごとに別の xcodebuild で動かす。シミュレータが固まってテストが時間切れになると、
-      # xcodebuild はその回の残りのテストを動かさずに終わる（再試行もされない）ので、範囲を小さくしておく。
-      # 失敗したクラスだけ、もう 1 回動かす。本当の失敗は 2 回とも失敗する
+      # Run each test class in its own xcodebuild. If the simulator hangs and a test times out,
+      # xcodebuild ends without running the rest of that run (and does not retry), so keep the scope small.
+      # Rerun only the failed classes once. A real failure fails both times
       target=$([ "$suite" = keyboard-ui ] && echo KeyboardUITests || echo AppUITests)
       for class in $(grep -hoE "^final class [A-Za-z]+UITests" "Tests/$target"/*.swift | awk '{print $3}' | sort); do
         if ! run_group "ui-$class" "class:$target/$class"; then

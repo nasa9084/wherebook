@@ -3,7 +3,7 @@ import SwiftData
 import XCTest
 @testable import AppTestHost
 
-/// 足あとの保存先を App Group からアプリの中へ移す手順の、判断の部分
+/// The decision part of the procedure for moving the Ashiato store from the App Group into the app
 @MainActor
 final class LocationStoreMigrationTests: XCTestCase {
     private typealias Migration = LocationStoreMigration
@@ -57,7 +57,7 @@ final class LocationStoreMigrationTests: XCTestCase {
         XCTAssertEqual(Migration.locateOldStore(groupURL: group, configuredURL: outside) { _ in false }, .unknown)
     }
 
-    /// App Group の外のファイルは、あっても候補にしない（アプリの中の記録を「元の記録」として扱わない）
+    /// Files outside the App Group are not made candidates even if they exist (records inside the app are not treated as the "original record")
     func testURLOutsideGroupIsNeverACandidate() {
         let found = Migration.locateOldStore(groupURL: group, configuredURL: outside) { $0.path == self.outside.path }
         XCTAssertEqual(found, .unknown)
@@ -79,7 +79,7 @@ final class LocationStoreMigrationTests: XCTestCase {
         XCTAssertTrue(inside("/var/a/b/c", "/private/var/a/b"))
         XCTAssertTrue(inside("/var/a/b/c", "/var/a/b/"))
         XCTAssertTrue(inside("/var/a/b/c/d.store", "/var/a/b"))
-        // 名前の先頭が同じだけの隣のフォルダは中ではない
+        // A neighboring folder that merely begins with the same name is not inside
         XCTAssertFalse(inside("/a/bc/x", "/a/b"))
         XCTAssertFalse(inside("/a/b", "/a/b"))
         XCTAssertFalse(inside("/other/x", "/a/b"))
@@ -98,7 +98,7 @@ final class LocationStoreMigrationTests: XCTestCase {
         XCTAssertTrue(Migration.isVerified(old: old, new: .init(points: 11, visits: 5)))
     }
 
-    /// 設定の画面に出す説明には、ファイルの場所や名前を入れない
+    /// The explanation shown on the settings screen does not include file locations or names
     func testStatusTextHasNoPath() {
         let code = "NSCocoaErrorDomain 513"
         let counts = Migration.Counts(points: 1, visits: 2)
@@ -120,7 +120,7 @@ final class LocationStoreMigrationTests: XCTestCase {
     }
 }
 
-/// 続けて同じ場所にいた滞在を 1 つにまとめる（距離と間の時間で決める）
+/// Stays at the same place that follow one another are merged into one (decided by distance and the time between them)
 @MainActor
 final class StayMergeTests: LocationStoreTestCase {
     private func stay(end minutes: Double?, north meters: Double?) -> TimelineRow {
@@ -184,7 +184,7 @@ final class StayMergeTests: LocationStoreTestCase {
     }
 }
 
-/// バックアップと保存先の移し替えで使う、記録の書き出し・取り込み（メモリの中の保存先で確かめる）
+/// Exporting and importing records used by backup and store migration (checked with an in-memory store)
 @MainActor
 final class BackupContextTests: XCTestCase {
     private var container: ModelContainer!
@@ -236,7 +236,7 @@ final class BackupContextTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<StayVisit>()), 2)
     }
 
-    /// 前の版が書き出したファイル（場所の名前つき）も読めるが、名前は取り込まない
+    /// Files exported by earlier versions (with place names) can also be read, but the names are not imported
     func testOldBackupWithNameIsReadButNameIsNotImported() throws {
         let json = """
         {"version":1,"exportedAt":\(base),"points":[],
@@ -252,7 +252,7 @@ final class BackupContextTests: XCTestCase {
 
     func testMakeWritesNoName() throws {
         _ = try LocationBackup.insertMissing(backup(), into: context)
-        // 前の版で付いた名前が保存先に残っていても、書き出さない
+        // Even if a name attached by an earlier version remains in the store, it is not exported
         for visit in try context.fetch(FetchDescriptor<StayVisit>()) {
             visit.placeName = "前の版の名前"
         }
@@ -263,7 +263,7 @@ final class BackupContextTests: XCTestCase {
         XCTAssertTrue(made.visits.allSatisfy { $0.name == nil })
         let json = String(decoding: try JSONEncoder().encode(made), as: UTF8.self)
         XCTAssertFalse(json.contains("前の版の名前"))
-        // 書き出したものを別の保存先に入れると、同じ件数になる
+        // Putting the exported data into another store gives the same count
         let other = try ModelContainer(
             for: LocationStoreMigration.schema,
             configurations: ModelConfiguration(schema: LocationStoreMigration.schema, isStoredInMemoryOnly: true)

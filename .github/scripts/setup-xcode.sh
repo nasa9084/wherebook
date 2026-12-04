@@ -1,6 +1,6 @@
 #!/bin/bash
-# テストのジョブの準備: いちばん新しい Xcode を選び、XcodeGen を入れて、プロジェクトを生成する。
-# XcodeGen は版を決めて取ってきて、中身が想定どおりか（ハッシュ）を確かめてから使う（build.yml と同じ版）
+# Prepare a test job: select the newest Xcode, install XcodeGen, and generate the project.
+# Download a pinned XcodeGen version and verify its contents against the expected hash before using it (same version as build.yml)
 set -euo pipefail
 
 XCODEGEN_VERSION="2.48.0"

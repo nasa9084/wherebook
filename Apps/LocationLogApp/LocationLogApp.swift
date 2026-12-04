@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// 足あとだけのアプリ（Capsulets から分けたもの）。中身は Capsulets の「足あと」タブと同じ画面
+/// A location-log-only app (split out of Capsulets). It shows the same screen as Capsulets' "Ashiato" tab
 @main
 struct LocationLogApp: App {
     init() {
-        // 位置の記録を再開する。iOS が位置の通知のために裏で起動したときも、ここを通る
+        // Resume location recording. This path is also taken when iOS launches the app in the background for a location notification
         LocationRecorder.shared.start()
     }
 
