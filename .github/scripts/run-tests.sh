@@ -11,10 +11,10 @@ for name in "$@"; do
   case "$name" in
     all) suites+=(unit app-launch) ;;
     unit | app-launch) suites+=("$name") ;;
-    *) echo "知らないスイート: $name" >&2; exit 2 ;;
+    *) echo "Unknown suite: $name" >&2; exit 2 ;;
   esac
 done
-[ ${#suites[@]} -gt 0 ] || { echo "スイートを指定してください" >&2; exit 2; }
+[ ${#suites[@]} -gt 0 ] || { echo "Specify at least one suite" >&2; exit 2; }
 
 only_testing() {
   case "$1" in
@@ -50,15 +50,15 @@ for suite in "${suites[@]}"; do
 done
 
 mkdir -p build
-summary "### 所要時間（スイート: ${suites[*]}）"
+summary "### Durations (suites: ${suites[*]})"
 t=$SECONDS
 xcodebuild build-for-testing "${common[@]}" -resultBundlePath build/build.xcresult 2>&1 | quiet
-summary "- ビルド: $((SECONDS - t)) 秒"
+summary "- Build: $((SECONDS - t)) s"
 if [ "$wants_app_launch" = true ]; then
   # Same derivedDataPath, so what was built above is reused
   t=$SECONDS
   xcodebuild build-for-testing "${app_launch[@]}" -resultBundlePath build/build-app-launch.xcresult 2>&1 | quiet
-  summary "- 足あとのアプリのビルド: $((SECONDS - t)) 秒"
+  summary "- Wherebook app build: $((SECONDS - t)) s"
 fi
 
 # Boot the simulator after the build finishes. The first boot uses up the machine for a few minutes,
@@ -66,7 +66,7 @@ fi
 t=$SECONDS
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b >/dev/null
-summary "- シミュレータの起動: $((SECONDS - t)) 秒"
+summary "- Simulator boot: $((SECONDS - t)) s"
 # Run unit tests and UI tests in separate xcodebuild invocations. Running them back to back in one go sometimes failed the first launch:
 # the UI test tried to launch the same app while the test app that hosted the unit tests had not fully exited yet
 run_group() {
@@ -90,9 +90,9 @@ run_group() {
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
     -resultBundlePath "build/$name.xcresult" 2>&1 | quiet | tee "build/$name.log" || result=$?
   if [ "$result" -eq 0 ]; then
-    summary "- ${name}（$*）: 成功、$((SECONDS - t)) 秒 （アプリの準備を含む）"
+    summary "- ${name} ($*): passed, $((SECONDS - t)) s (including app setup)"
   else
-    summary "- ${name}（$*）: **失敗**、$((SECONDS - t)) 秒 （アプリの準備を含む）"
+    summary "- ${name} ($*): **failed**, $((SECONDS - t)) s (including app setup)"
   fi
   # Per-bundle test counts and times (the time the tests themselves took).
   # They can be mixed into the same line as app logs, so also search from the middle of a line

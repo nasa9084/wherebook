@@ -10,7 +10,7 @@ name: Upload to TestFlight (Wherebook)
 #       ASC_ISSUER_ID   Issuer ID shown on the same page
 #       ASC_KEY_P8      Contents of the downloaded AuthKey_XXXXXXXXXX.p8 (all lines)
 #   - The app record for Wherebook exists in App Store Connect
-# See "TestFlight へ送る" in docs/app-store-readiness.md for details
+# See "Uploading to TestFlight" in docs/app-store-readiness.md for details
 
 on:
   workflow_dispatch:
@@ -62,7 +62,7 @@ jobs:
           team=$(sed -n 's/^ *APP_STORE_TEAM_ID: *"\{0,1\}\([A-Z0-9]*\)"\{0,1\} *$/\1/p' project.yml | head -1)
           [ -n "$team" ] || missing="$missing APP_STORE_TEAM_ID(project.yml)"
           if [ -n "$missing" ]; then
-            echo "::notice::TestFlight へは送らない。足りないもの:$missing"
+            echo "::notice::Not uploading to TestFlight. Missing:$missing"
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -232,4 +232,4 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
-          echo "### $SCHEME $MARKETING_VERSION ($BUILD_NUMBER) を TestFlight へ送った" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Uploaded $SCHEME $MARKETING_VERSION ($BUILD_NUMBER) to TestFlight" >> "$GITHUB_STEP_SUMMARY"

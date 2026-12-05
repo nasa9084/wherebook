@@ -1,42 +1,42 @@
 # Wherebook
 
-自作の位置情報の記録アプリ（iOS）。位置をバックグラウンドで記録して、時間から・地図から調べる。記録するのは位置の点だけで、滞在（CLVisit）は記録しない。記録は端末の中だけに保存する。
+A personal location-logging app for iOS. It records your location in the background, and lets you look the records up by time or on a map. It records location points only; it does not record stays (CLVisit). Records are kept on the device only.
 
-アプリは `LocationLogApp`。
+The app target is `LocationLogApp`.
 
 | | Bundle ID |
 | --- | --- |
-| アプリ | `tech.web-apps.wherebook` |
+| App | `tech.web-apps.wherebook` |
 
-App Group はない（共有する拡張機能がないため）。
+There is no App Group (there are no extensions to share data with).
 
-## インストール
+## Installing
 
-TestFlight で配る（App Store に出す準備中。残りは `docs/app-store-readiness.md`）。
+The app is distributed through TestFlight (App Store release is in preparation; see `docs/app-store-readiness.md` for what is left).
 
-1. TestFlight アプリから Wherebook を入れる
-2. 位置情報の許可は「常に」を選ぶと、アプリを閉じている間も記録できる（「使用中のみ」でも開いている間は記録できる）
+1. Install Wherebook from the TestFlight app
+2. Choose "Always" for the location permission to keep recording while the app is closed ("While Using" still records while the app is open)
 
-Capsulets（SideStore）の「足あと」から移るときは、Capsulets の足あと → 設定 → バックアップ で書き出し、Wherebook の同じ欄で読み込む（Wherebook が書き出すファイルの名前は `wherebook-<日付>.json`。Capsulets が書き出した名前のファイルも読み込める）。滞在を含む古いバックアップも読み込めるが、滞在の部分は読み込まずに捨てる（点だけ入る）。以前の版が端末に残した滞在の記録は、起動したときに一度だけ消す。
+To move over from "Ashiato" in Capsulets (SideStore), export a backup in Capsulets (Ashiato → Settings → Backup) and import it from the same section in Wherebook. Wherebook names its exports `wherebook-<date>.json`, and it can also import files with the name Capsulets used. Old backups that contain stays can be imported, but the stays are dropped (only the points are imported). Stay records left on the device by earlier versions are deleted once at launch.
 
-## 裏での記録
+## Background recording
 
-位置情報が「常に」のとき、「移動のあらまし」「通った道まで」のどちらでも、大きな位置の変化（`startMonitoringSignificantLocationChanges`）で iOS がアプリを裏で起こす（終了されていても起動し直す）。起動すると `LocationRecorder.start()` が記録を再開する。
+When the location permission is "Always", in both the `coarse` and `detailed` recording modes, iOS wakes the app in the background on significant location changes (`startMonitoringSignificantLocationChanges`), relaunching it even if it was terminated. On launch, `LocationRecorder.start()` resumes recording.
 
-## 構成
+## Layout
 
-- `project.yml` — XcodeGen の定義（Actions 上で `Wherebook.xcodeproj` を生成する。プロジェクトファイルはコミットしない）
-- `Apps/LocationLogApp/` — アプリの `@main`、`Info.plist`（位置情報の説明・裏での実行）、プライバシーマニフェスト
-- `Sources/Wherebook/` — 画面・記録・保存・検索・バックアップ。記録は Application Support の `LocationLog/default.store`、設定はアプリの中の UserDefaults に保存する
-- `Tests/` — テスト（`docs/testing.md`）
+- `project.yml` — XcodeGen spec (`Wherebook.xcodeproj` is generated on Actions; the project file is not committed)
+- `Apps/LocationLogApp/` — the app's `@main`, `Info.plist` (location usage descriptions, background mode), and the privacy manifest
+- `Sources/Wherebook/` — screens, recording, storage, search, and backup. Records are stored at `LocationLog/default.store` in Application Support; settings are stored in the app's own UserDefaults
+- `Tests/` — tests (see `docs/testing.md`)
 
 ## CI
 
-- `.github/workflows/build.yml` — PR と main への push で、署名なしの Release ビルドと、アプリの Info.plist の確認。何も配布しない
-- `.github/workflows/test.yml` — PR と push では `unit app-launch`、毎晩と手動の `all`（`docs/testing.md`）
-- `.github/workflows/testflight.yml` — 手動でだけ動く。main から署名して TestFlight へ送る（Environment `testflight` の秘密の値を使う）。ビルド番号は実行番号＋100
+- `.github/workflows/build.yml` — on PRs and pushes to main: an unsigned Release build and checks on the app's Info.plist. Distributes nothing
+- `.github/workflows/test.yml` — `unit app-launch` on PRs and pushes; `all` nightly and on manual runs (see `docs/testing.md`)
+- `.github/workflows/testflight.yml` — manual only. Signs a build from main and uploads it to TestFlight, using the secrets in the `testflight` environment. The build number is the run number + 100
 
-## 履歴
+## History
 
-このリポジトリは [nasa9084/capsulets](https://github.com/nasa9084/capsulets) の `aad80714bd8cc67e672a45653e5f517cd4df32e7` から、足あとに関わるファイルの履歴ごと `git filter-repo` で分けたもの。
-分ける前のコミットのメッセージにある PR の番号は `nasa9084/capsulets#<番号>` に書き換えてある（capsulets の PR を指す）。
+This repository was split out of [nasa9084/capsulets](https://github.com/nasa9084/capsulets) at `aad80714bd8cc67e672a45653e5f517cd4df32e7` with `git filter-repo`, keeping the history of the files related to Ashiato.
+PR numbers in commit messages from before the split were rewritten to `nasa9084/capsulets#<number>` (they refer to PRs in capsulets).
