@@ -9,7 +9,6 @@ final class LocationRecorder: NSObject, ObservableObject {
     /// Recording detail. The further down, the finer and the more battery it uses
     enum Mode: String, CaseIterable, Identifiable {
         case off
-        case visits
         case coarse
         case detailed
 
@@ -18,8 +17,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         var title: String {
             switch self {
             case .off: "記録しない"
-            case .visits: "滞在だけ"
-            case .coarse: "滞在＋移動のあらまし"
+            case .coarse: "移動のあらまし"
             case .detailed: "通った道まで"
             }
         }
@@ -27,8 +25,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         var detail: String {
             switch self {
             case .off: "位置を記録しません。"
-            case .visits: "どこに、いつからいつまでいたかだけを記録します。バッテリー消費は最小です。"
-            case .coarse: "滞在に加えて、移動中は数百 m〜数 km おきに記録します。バッテリー消費はごく小さいです。"
+            case .coarse: "移動中に、数百 m〜数 km おきに記録します。バッテリー消費はごく小さいです。"
             case .detailed: "移動中は約 20 m おきに GPS で記録します。止まっている間の GPS の休止と、動き出したときの再開は iOS に任せます。バッテリー消費は大きめです。"
             }
         }
@@ -50,7 +47,9 @@ final class LocationRecorder: NSObject, ObservableObject {
     private let manager = CLLocationManager()
 
     override private init() {
-        mode = Mode(rawValue: CapsuletStorage(prefix: "locationLog").string(Self.modeKey) ?? "") ?? .off
+        let saved = CapsuletStorage(prefix: "locationLog").string(Self.modeKey) ?? ""
+        // The removed "stays only" mode (raw value "visits") maps to the lightest remaining mode so recording keeps going
+        mode = Mode(rawValue: saved == "visits" ? Mode.coarse.rawValue : saved) ?? .off
         super.init()
         manager.delegate = self
         authorization = manager.authorizationStatus
@@ -62,6 +61,7 @@ final class LocationRecorder: NSObject, ObservableObject {
 
     /// Restart recording to match the current setting and permission
     private func apply() {
+        // Visits are no longer monitored. Stopping is kept so a subscription left by an earlier version is cancelled
         manager.stopMonitoringVisits()
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopUpdatingLocation()
@@ -69,11 +69,9 @@ final class LocationRecorder: NSObject, ObservableObject {
         guard mode != .off, authorization == .authorizedAlways || authorization == .authorizedWhenInUse else {
             return
         }
-        manager.startMonitoringVisits()
-        if mode != .visits {
-            // Delivered when the device moves about as far as a cell tower change. iOS wakes the app in the background even if it has been terminated
-            manager.startMonitoringSignificantLocationChanges()
-        }
+        // Delivered when the device moves about as far as a cell tower change. iOS relaunches the app in the background for it
+        // even if it has been terminated (needs the "Always" permission). This is what keeps recording alive after a termination
+        manager.startMonitoringSignificantLocationChanges()
         if mode == .detailed {
             startLiveUpdates()
         }
@@ -173,12 +171,6 @@ extension LocationRecorder: CLLocationManagerDelegate {
             for location in locations {
                 record(location)
             }
-        }
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
-        MainActor.assumeIsolated {
-            LocationStore.shared.add(visit)
         }
     }
 

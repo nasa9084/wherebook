@@ -1,21 +1,14 @@
 import CoreLocation
 import Foundation
 
-/// One row within a period (a stay or a movement)
+/// One movement within a period
 struct TimelineRow: Identifiable {
-    enum Kind {
-        case stay
-        case move
-    }
-
     let id = UUID()
-    let kind: Kind
     let start: Date
-    /// nil while the stay is ongoing
     let end: Date?
     let title: String
     let detail: String
-    /// The place stayed at (nil for a movement)
+    /// Where the movement started (used to move the map to it)
     let coordinate: CLLocationCoordinate2D?
 }
 
@@ -63,7 +56,7 @@ struct TimelineResult {
         )
     }
 
-    /// The stay or movement at that time
+    /// The movement at that time
     func row(at time: Date) -> TimelineRow? {
         rows.last { $0.start <= time && time <= ($0.end ?? .distantFuture) }
     }
@@ -76,7 +69,6 @@ enum LocationQueries {
     static func timeline(from start: Date, to end: Date) -> TimelineResult {
         let store = LocationStore.shared
         let points = store.points(from: start, to: end)
-        let visits = store.visits(from: start, to: end)
 
         var result = TimelineResult()
         result.pointCount = points.count
@@ -89,100 +81,53 @@ enum LocationQueries {
             result.samples.append(TimelineResult.Sample(time: last.timestamp, coordinate: last.coordinate))
         }
 
-        var cursor = start
-        for (index, visit) in visits.enumerated() {
-            // A stay still marked "ongoing" while a later stay exists (recorded earlier) is treated as ended when the next one arrived
-            let nextArrival = visits.dropFirst(index + 1).first?.arrival
-            let departure = visit.departure ?? nextArrival
-            // iOS rarely delivers a stay whose departure is before its arrival. Skip it together with those contained in the previous stay
-            if let departure, departure < visit.arrival { continue }
-            if let departure, departure <= cursor, visit.arrival < cursor { continue }
-            // If stays at the same place continue after a short gap, merge them into one
-            if let last = result.rows.last, let lastEnd = last.end,
-               shouldMergeStay(last, arrival: visit.arrival, coordinate: visit.coordinate) {
-                let newEnd = departure.map { max($0, lastEnd) }
-                result.rows[result.rows.count - 1] = TimelineRow(
-                    kind: .stay,
-                    start: last.start,
-                    end: newEnd,
-                    title: last.title,
-                    detail: newEnd.map { durationText(from: last.start, to: $0) } ?? "滞在中",
-                    coordinate: last.coordinate
-                )
-                cursor = max(cursor, newEnd ?? end)
-                continue
-            }
-            if let move = moveRow(points, from: cursor, to: visit.arrival) {
-                result.rows.append(move)
-            }
-            result.rows.append(TimelineRow(
-                kind: .stay,
-                start: visit.arrival,
-                end: departure,
-                title: stayTitle,
-                detail: departure.map { durationText(from: visit.arrival, to: $0) } ?? "滞在中",
-                coordinate: visit.coordinate
-            ))
-            cursor = max(cursor, departure ?? end)
-        }
-        if let move = moveRow(points, from: cursor, to: end) {
-            result.rows.append(move)
-        }
+        result.rows = moveRows(points)
         return result
     }
 
-    /// The heading of a stay row. No place name is attached (the map shows where the person was)
-    nonisolated static let stayTitle = "滞在"
+    /// Records this far apart (or more) in time belong to different movements (no records means the person was not moving)
+    nonisolated static let moveGap: TimeInterval = 30 * 60
 
-    /// The distance (m) treated as the same place. Matches moveRow treating movements under 100 m as error jitter and not showing them
-    nonisolated static let samePlaceRadius: CLLocationDistance = 100
-
-    /// Whether two stays are at the same place
-    nonisolated static func isSamePlace(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Bool {
-        CLLocation(latitude: a.latitude, longitude: a.longitude)
-            .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude)) <= samePlaceRadius
+    /// Split the points into runs at long gaps, and make one row for each run that moved far enough
+    static func moveRows(_ points: [LocationPoint]) -> [TimelineRow] {
+        var rows: [TimelineRow] = []
+        var run: [LocationPoint] = []
+        for point in points {
+            if let last = run.last, point.timestamp.timeIntervalSince(last.timestamp) >= moveGap {
+                rows.append(contentsOf: moveRow(run))
+                run = []
+            }
+            run.append(point)
+        }
+        rows.append(contentsOf: moveRow(run))
+        return rows
     }
 
-    /// If the previous row is a stay at the same place and the next stay begins less than 10 minutes after it ended, merge them into one
-    nonisolated static func shouldMergeStay(
-        _ last: TimelineRow, arrival: Date, coordinate: CLLocationCoordinate2D
-    ) -> Bool {
-        guard last.kind == .stay, let lastEnd = last.end, let lastCoordinate = last.coordinate else { return false }
-        return isSamePlace(lastCoordinate, coordinate) && arrival.timeIntervalSince(lastEnd) < 10 * 60
-    }
-
-    private static func moveRow(_ points: [LocationPoint], from start: Date, to end: Date) -> TimelineRow? {
-        guard start < end else { return nil }
-        let segment = points.filter { $0.timestamp >= start && $0.timestamp <= end }
-        guard segment.count >= 2, let first = segment.first, let last = segment.last else { return nil }
+    private static func moveRow(_ segment: [LocationPoint]) -> [TimelineRow] {
+        guard segment.count >= 2, let first = segment.first, let last = segment.last else { return [] }
         var distance: CLLocationDistance = 0
         for (previous, next) in zip(segment, segment.dropFirst()) {
             distance += next.location.distance(from: previous.location)
         }
         // Things that barely moved are error jitter, so do not show them
-        guard distance >= 100 else { return nil }
-        return TimelineRow(
-            kind: .move,
+        guard distance >= 100 else { return [] }
+        return [TimelineRow(
             start: first.timestamp,
             end: last.timestamp,
             title: "移動",
             detail: "約\(distanceText(distance))・\(durationText(from: first.timestamp, to: last.timestamp))",
-            coordinate: nil
-        )
+            coordinate: first.coordinate
+        )]
     }
 
     // MARK: - By place
 
-    /// The periods when the person was within radius (m) of the center. Newest first
-    static func stays(near center: CLLocationCoordinate2D, radius: Double) -> [DateInterval] {
+    /// The periods (groups of nearby points close in time) when the person was within radius (m) of the center. Newest first
+    static func periods(near center: CLLocationCoordinate2D, radius: Double) -> [DateInterval] {
         let store = LocationStore.shared
         let centerLocation = CLLocation(latitude: center.latitude, longitude: center.longitude)
         let box = BoundingBox(center: center, radius: radius)
         var intervals: [DateInterval] = []
-
-        for visit in store.visits(in: box) where visit.location.distance(from: centerLocation) <= radius {
-            intervals.append(DateInterval(start: visit.arrival, end: max(visit.arrival, visit.departure ?? Date())))
-        }
 
         // Group points within the range that are close in time
         let maxGap: TimeInterval = 20 * 60

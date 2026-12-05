@@ -17,7 +17,7 @@ import SwiftData
 ///
 /// So that no records are lost even if it stops midway (when woken in the background, it could be terminated at any time), proceed in this order.
 /// 1. Copy the original three files to the new location (do nothing to the originals)
-/// 2. Open the copy and count points and stays, and open the original store and count it too. If the copy has fewer, abort
+/// 2. Open the copy and count points, and open the original store and count it too. If the copy has fewer, abort
 /// 3. Write a "move finished" marker (ready) in the new location. From here on, use only the new location
 /// 4. Delete the original files left in the App Group
 /// If files exist in the new location without the marker, they are leftovers from an interruption, so delete them and start over from 1.
@@ -27,10 +27,9 @@ import SwiftData
 enum LocationStoreMigration {
     static let schema = Schema([LocationPoint.self, StayVisit.self])
 
-    /// Counts of points and stays
+    /// Counts of points (stays are no longer recorded, so they are not counted)
     struct Counts: Equatable {
         var points: Int
-        var visits: Int
     }
 
     /// Whether the original store (inside the App Group) was found
@@ -74,7 +73,7 @@ enum LocationStoreMigration {
             case .openOldFailed(let code):
                 return "アプリの中への移動がまだです。元の記録を開けず、件数を確かめられませんでした（\(code)）。次に起動したときにもう一度試します。"
             case .countMismatch(let old, let new):
-                return "アプリの中への移動がまだです。写した記録の件数（点 \(new.points)件・滞在 \(new.visits)件）が元（点 \(old.points)件・滞在 \(old.visits)件）より少なかったので、やめました。\(retry)"
+                return "アプリの中への移動がまだです。写した記録の件数（点 \(new.points)件）が元（点 \(old.points)件）より少なかったので、やめました。\(retry)"
             case .markFailed(let code):
                 return "アプリの中への移動がまだです。移し終えた印を書けませんでした（\(code)）。\(retry)"
             case .removeOldFailed(let code):
@@ -172,7 +171,7 @@ enum LocationStoreMigration {
 
     /// Whether the copy can be considered to contain all of the original records
     nonisolated static func isVerified(old: Counts, new: Counts) -> Bool {
-        new.points >= old.points && new.visits >= old.visits
+        new.points >= old.points
     }
 
     /// Express only the kind of error, briefly (messages can contain file paths, so do not use them)
@@ -234,10 +233,7 @@ enum LocationStoreMigration {
 
     private static func counts(in container: ModelContainer) throws -> Counts {
         let context = container.mainContext
-        return Counts(
-            points: try context.fetchCount(FetchDescriptor<LocationPoint>()),
-            visits: try context.fetchCount(FetchDescriptor<StayVisit>())
-        )
+        return Counts(points: try context.fetchCount(FetchDescriptor<LocationPoint>()))
     }
 
     /// Open the new location. When used for the first time it is created here

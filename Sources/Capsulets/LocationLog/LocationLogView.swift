@@ -55,7 +55,7 @@ struct LocationLogView: View {
 
 // MARK: - By time
 
-/// Pick a period to show the movement during it on the map, and the stays and movements in a list
+/// Pick a period to show the movement during it on the map, and the movements in a list
 struct TimelineSearchView: View {
     @Binding var start: Date
     @Binding var end: Date
@@ -159,15 +159,6 @@ struct TimelineSearchView: View {
                             MapPolyline(coordinates: result.path)
                                 .stroke(.blue, lineWidth: 3)
                         }
-                        ForEach(result.rows) { row in
-                            if let coordinate = row.coordinate {
-                                // The marker shows from when to when the person was there
-                                Marker(
-                                    LocationQueries.rangeText(from: row.start, to: row.end, showsDate: spansMultipleDays),
-                                    coordinate: coordinate
-                                )
-                            }
-                        }
                         UserAnnotation()
                         if let scrubTime, let coordinate = result.coordinate(at: scrubTime) {
                             Annotation("", coordinate: coordinate) {
@@ -198,8 +189,8 @@ struct TimelineSearchView: View {
                                 }
                             } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: row.kind == .stay ? "mappin.circle.fill" : "figure.walk")
-                                        .foregroundStyle(row.kind == .stay ? Color.red : Color.blue)
+                                    Image(systemName: "figure.walk")
+                                        .foregroundStyle(Color.blue)
                                         .frame(width: 24)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(row.title)
@@ -265,8 +256,7 @@ struct TimelineSearchView: View {
     }
 
     private func scrubTitle(at time: Date) -> String {
-        guard let row = result.row(at: time) else { return "" }
-        return row.kind == .stay ? "滞在中" : "移動中"
+        result.row(at: time) == nil ? "" : "移動中"
     }
 
     private func setDay(offset: Int) {
@@ -341,7 +331,7 @@ struct PlaceSearchView: View {
                 .pickerStyle(.segmented)
                 Button("この場所にいた日時を探す", systemImage: "magnifyingglass") {
                     if let center {
-                        results = LocationQueries.stays(near: center, radius: radius)
+                        results = LocationQueries.periods(near: center, radius: radius)
                     }
                 }
                 .buttonStyle(.borderedProminent)
