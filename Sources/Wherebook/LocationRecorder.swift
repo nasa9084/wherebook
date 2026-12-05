@@ -35,6 +35,7 @@ final class LocationRecorder: NSObject, ObservableObject {
     @Published var mode: Mode {
         didSet {
             storage.set(mode.rawValue, Self.modeKey)
+            ModeHistory().record(mode.rawValue)
             if mode != .off {
                 requestAuthorizationIfNeeded()
             }
@@ -51,6 +52,8 @@ final class LocationRecorder: NSObject, ObservableObject {
         // The removed "stays only" mode (raw value "visits") maps to the lightest remaining mode so recording keeps going
         mode = Mode(rawValue: saved == "visits" ? Mode.coarse.rawValue : saved) ?? .off
         super.init()
+        // Start the history from the current mode (does nothing if it is already the last entry)
+        ModeHistory().record(mode.rawValue)
         manager.delegate = self
         authorization = manager.authorizationStatus
     }

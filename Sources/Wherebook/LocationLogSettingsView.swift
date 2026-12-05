@@ -63,6 +63,9 @@ struct LocationLogSettingsView: View {
                     NavigationLink("最近記録した点を見る") {
                         LocationPointListView()
                     }
+                    NavigationLink("1日ごとの記録数を見る") {
+                        DailyCountListView()
+                    }
                 }
 
                 Section {
