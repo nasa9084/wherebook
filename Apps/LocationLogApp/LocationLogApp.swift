@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A location-log-only app (split out of Capsulets). It shows the same screen as Capsulets' "Ashiato" tab
+/// Wherebook: records location points in the background and lets you look them up by time or on a map
 @main
 struct LocationLogApp: App {
     init() {

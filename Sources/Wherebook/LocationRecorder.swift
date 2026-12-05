@@ -43,11 +43,11 @@ final class LocationRecorder: NSObject, ObservableObject {
     }
 
     private static let modeKey = "mode"
-    private let storage = CapsuletStorage(prefix: "locationLog")
+    private let storage = SettingsStorage(prefix: "locationLog")
     private let manager = CLLocationManager()
 
     override private init() {
-        let saved = CapsuletStorage(prefix: "locationLog").string(Self.modeKey) ?? ""
+        let saved = SettingsStorage(prefix: "locationLog").string(Self.modeKey) ?? ""
         // The removed "stays only" mode (raw value "visits") maps to the lightest remaining mode so recording keeps going
         mode = Mode(rawValue: saved == "visits" ? Mode.coarse.rawValue : saved) ?? .off
         super.init()

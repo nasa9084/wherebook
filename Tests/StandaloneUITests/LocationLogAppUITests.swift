@@ -1,6 +1,6 @@
 import XCTest
 
-/// Whether the Ashiato app (LocationLogApp) launches and shows its first screen.
+/// Whether Wherebook (LocationLogApp) launches and shows its first screen.
 /// Recording starts from "do not record", so merely launching does not ask for location permission
 final class LocationLogAppUITests: XCTestCase {
     /// The location permission dialog appears as the home screen's (SpringBoard), not the app's

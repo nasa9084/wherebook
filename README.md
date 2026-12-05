@@ -17,7 +17,7 @@ TestFlight で配る（App Store に出す準備中。残りは `docs/app-store-
 1. TestFlight アプリから Wherebook を入れる
 2. 位置情報の許可は「常に」を選ぶと、アプリを閉じている間も記録できる（「使用中のみ」でも開いている間は記録できる）
 
-Capsulets（SideStore）の「足あと」から移るときは、Capsulets の足あと → 設定 → バックアップ で書き出し、Wherebook の同じ欄で読み込む。滞在を含む古いバックアップも読み込めるが、滞在の部分は読み込まずに捨てる（点だけ入る）。以前の版が端末に残した滞在の記録は、起動したときに一度だけ消す。
+Capsulets（SideStore）の「足あと」から移るときは、Capsulets の足あと → 設定 → バックアップ で書き出し、Wherebook の同じ欄で読み込む（Wherebook が書き出すファイルの名前は `wherebook-<日付>.json`。Capsulets が書き出した名前のファイルも読み込める）。滞在を含む古いバックアップも読み込めるが、滞在の部分は読み込まずに捨てる（点だけ入る）。以前の版が端末に残した滞在の記録は、起動したときに一度だけ消す。
 
 ## 裏での記録
 
@@ -27,8 +27,7 @@ Capsulets（SideStore）の「足あと」から移るときは、Capsulets の�
 
 - `project.yml` — XcodeGen の定義（Actions 上で `Wherebook.xcodeproj` を生成する。プロジェクトファイルはコミットしない）
 - `Apps/LocationLogApp/` — アプリの `@main`、`Info.plist`（位置情報の説明・裏での実行）、プライバシーマニフェスト
-- `Sources/Capsulets/LocationLog/` — 画面・記録・保存・検索・バックアップ。フォルダ名は分ける前（Capsulets）のまま
-- `Shared/AppGroup.swift` — 保存先（このアプリは `NO_APP_GROUP` でビルドするので、アプリの中の UserDefaults を使う）
+- `Sources/Wherebook/` — 画面・記録・保存・検索・バックアップ。記録は Application Support の `LocationLog/default.store`、設定はアプリの中の UserDefaults に保存する
 - `Tests/` — テスト（`docs/testing.md`）
 
 ## CI

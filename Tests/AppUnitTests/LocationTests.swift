@@ -2,7 +2,7 @@ import CoreLocation
 import XCTest
 @testable import AppTestHost
 
-/// The test base. Start with Ashiato's records emptied
+/// The test base. Start with Wherebook's records emptied
 @MainActor
 class LocationStoreTestCase: XCTestCase {
     var store: LocationStore { LocationStore.shared }

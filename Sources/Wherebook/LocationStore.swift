@@ -65,34 +65,23 @@ final class LocationStore {
         if configuration.isStoredInMemoryOnly || configuration.url.path == "/dev/null" {
             return "メモリの中だけ"
         }
-        let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)
-        if configuration.url.path.contains("/AppGroup/")
-            || groupURL.map({ LocationStoreMigration.isInside(configuration.url, directory: $0) }) == true {
-            return "共有の場所（App Group）"
-        }
         return "アプリの中"
     }
 
-    /// An explanation for cases such as when moving the store is not finished (shown on the settings screen). nil if there is no problem
-    var migrationStatusText: String? { migrationStatus?.text }
-    private let migrationStatus: LocationStoreMigration.Status?
+    /// An explanation when the store could not be opened (shown on the settings screen). nil if there is no problem
+    var openStatusText: String? { openStatus?.text }
+    private let openStatus: LocationStoreOpener.Status?
 
     /// For use from backup (LocationBackup.swift)
     var modelContext: ModelContext { container.mainContext }
     private var lastPointDate: Date?
 
     private init() {
-        // Open after moving the store from the App Group into the app (LocationStoreMigration.swift).
-        // It is opened here before anything else, so nothing writes records while moving.
+        // Open the store in the app-only place (LocationStoreOpener.swift).
         // Even if the store cannot be opened, do not bring the whole app down (keep it in memory for this launch only)
-        #if NO_APP_GROUP
-        // The split-out app (the Ashiato-only app) has no App Group and no records from earlier versions, so there is nothing to move
-        let opened = LocationStoreMigration.openWithoutMigration()
-        #else
-        let opened = LocationStoreMigration.openContainer()
-        #endif
+        let opened = LocationStoreOpener.open()
         container = opened.container
-        migrationStatus = opened.status
+        openStatus = opened.status
         // Stays are no longer recorded: delete the ones earlier versions left on this device
         _ = try? Self.purgeLegacyVisits(in: context)
     }

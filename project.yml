@@ -25,14 +25,11 @@ targets:
         excludes: [PrivacyInfo.xcprivacy, Info.plist]
       - path: Apps/LocationLogApp/PrivacyInfo.xcprivacy
         buildPhase: resources
-      - Sources/Capsulets/LocationLog
+      - Sources/Wherebook
       - Sources/Assets.xcassets
-      - Shared/AppGroup.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LOCATIONLOG_APP_BUNDLE_ID)
-        # No App Group: save to UserDefaults inside the app, and skip moving the old store
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_APP_GROUP
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
         GENERATE_INFOPLIST_FILE: YES
@@ -56,17 +53,15 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Sources/Capsulets
-      - Shared/AppGroup.swift
+      - Sources/Wherebook
       - Tests/AppTestHost
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.AppTestHost
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_APP_GROUP
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 
-  # Tests of the app's own logic (the location store, search, backup, moving the old store)
+  # Tests of the app's own logic (the location store, search, backup)
   AppUnitTests:
     type: bundle.unit-test
     platform: iOS
