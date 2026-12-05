@@ -38,7 +38,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # Explanation of the location permission, and background location recording
         INFOPLIST_FILE: Apps/LocationLogApp/Info.plist
-        # Keep the base name alphanumeric (the Japanese name is in ja.lproj/InfoPlist.strings)
+        # The home-screen name is "Wherebook" in every language (no localized InfoPlist.strings)
         INFOPLIST_KEY_CFBundleDisplayName: Wherebook
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait

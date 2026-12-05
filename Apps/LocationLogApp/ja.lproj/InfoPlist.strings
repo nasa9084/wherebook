@@ -1,3 +1,0 @@
-/* ホーム画面の名前（日本語）。基本の名前は project.yml で英数字にしてある */
-"CFBundleDisplayName" = "足あと";
-"CFBundleName" = "足あと";

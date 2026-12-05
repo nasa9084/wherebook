@@ -7,11 +7,10 @@ Wherebook を App Store（途中で TestFlight）に出すための残りの作�
 
 | ターゲット | 中身 | 許可・拡張機能 |
 | --- | --- | --- |
-| `LocationLogApp` | Wherebook（足あと）: 足あとのアプリ | 位置情報（常に）・裏での位置の記録。App Group・拡張機能なし |
+| `LocationLogApp` | Wherebook: 足あとのアプリ | 位置情報（常に）・裏での位置の記録。App Group・拡張機能なし |
 
 - Bundle ID は `tech.web-apps.wherebook`（`project.yml` の先頭の `LOCATIONLOG_APP_BUNDLE_ID`）。App Group はない
-- 名前は Wherebook / 足あと（`INFOPLIST_KEY_CFBundleDisplayName` と `Apps/LocationLogApp/ja.lproj/InfoPlist.strings`）
-- （意見）日本語の名前は「足あと」のままにした。アプリの中の画面の題も「足あと」なので、ホーム画面の名前とそろう。ウェアブックは音だけで意味が伝わりにくい。App Store に出す名前（30 文字まで）は App Store Connect で別に決められる
+- ホーム画面の名前は、日本語を含むすべての言語で Wherebook（`INFOPLIST_KEY_CFBundleDisplayName`。言語別の `InfoPlist.strings` は置かない）。アプリの中の画面の題は別に決める。App Store に出す名前（30 文字まで）は App Store Connect で別に決められる
 - App Store の名前は 30 文字まで（[App Review Guidelines 2.3.7](https://developer.apple.com/app-store/review/guidelines/)）で、ほかのアプリと重ねられない。Bundle ID は公開後に変えられない
 - このリポジトリは nasa9084/capsulets から分けた。Kanaria（キーボード）・Capsulets の分はそれぞれのリポジトリにある
 
