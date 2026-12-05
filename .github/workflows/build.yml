@@ -75,5 +75,7 @@ jobs:
           [ -n "$(get "$APP" NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::足あとのアプリに位置情報の説明がない"; fail=1; }
           # No extensions
           [ ! -d "$P/$APP/PlugIns" ] || { echo "::error::$APP に拡張機能が入っている"; fail=1; }
-          [ -f "$P/$APP/ja.lproj/InfoPlist.strings" ] || { echo "::error::$APP に日本語の名前がない"; fail=1; }
+          # The home-screen name is "Wherebook" in every language (no localized override)
+          expect "LocationLogApp CFBundleDisplayName" "$(get "$APP" CFBundleDisplayName)" Wherebook
+          [ ! -f "$P/$APP/ja.lproj/InfoPlist.strings" ] || { echo "::error::$APP に名前の言語別の上書きが入っている"; fail=1; }
           exit $fail
