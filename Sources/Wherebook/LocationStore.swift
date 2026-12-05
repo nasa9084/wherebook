@@ -146,6 +146,17 @@ final class LocationStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
+    /// Time and foreground/background of each point since `start` (for the per-day counts; fetches only those two fields)
+    func pointSummaries(since start: Date) -> [(timestamp: Date, background: Bool)] {
+        var descriptor = FetchDescriptor<LocationPoint>(
+            predicate: #Predicate<LocationPoint> { $0.timestamp >= start },
+            sortBy: [SortDescriptor(\.timestamp)]
+        )
+        descriptor.propertiesToFetch = [\.timestamp, \.recordedInBackground]
+        let points = (try? context.fetch(descriptor)) ?? []
+        return points.map { (timestamp: $0.timestamp, background: $0.recordedInBackground) }
+    }
+
     // MARK: - Counts and deletion
 
     var pointCount: Int {
