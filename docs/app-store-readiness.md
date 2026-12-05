@@ -34,7 +34,9 @@ Wherebook を App Store（途中で TestFlight）に出すための残りの作�
 - `.github/workflows/testflight.yml`。Actions の画面から手で動かすときだけ動く（`workflow_dispatch`。PR・push では動かない）。main 以外を選んで動かしても、ジョブは飛ばされる
 - 秘密の値は GitHub の Environment `testflight` に置き、見えるのはこのワークフローの `upload` ジョブだけ。`build.yml`・`test.yml` のジョブ（PR で外のコードが動く）には渡らない。API キーは署名と送信のステップの中だけでファイルにし、終わったら消す
 - 秘密の値かチーム ID が無いときは、何もせずに（エラーにせずに）終わる
-- 署名: `xcodebuild archive` と `-exportArchive` に `-allowProvisioningUpdates -authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID` を付ける自動署名（[Apple Developer Forums](https://developer.apple.com/forums/thread/764554)、Apple の技術サポートの説明）。配布用の証明書は Apple 側のクラウド証明書（[Cloud-managed certificates](https://developer.apple.com/help/account/create-certificates/cloud-managed-certificates/)）で、秘密鍵は CI に来ない。プロファイルは xcodebuild が作る。書き出しの `destination` を `upload` にして、そのまま App Store Connect に送る
+- 署名: `xcodebuild archive` は署名しない（`CODE_SIGNING_ALLOWED=NO`。API キーも渡さない）。署名するのは `-exportArchive` だけで、`-allowProvisioningUpdates -authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID` を付けた自動署名（method `app-store-connect`）。配布用の証明書は Apple 側のクラウド証明書（[Cloud-managed certificates](https://developer.apple.com/help/account/create-certificates/cloud-managed-certificates/)）で、秘密鍵は CI に来ない。プロファイルは xcodebuild が作る。書き出しの `destination` を `upload` にして、そのまま App Store Connect に送る
+  - archive で署名すると「Apple Development」の証明書が要り、毎回まっさらな CI のマシンには秘密鍵が無いので、xcodebuild が実行のたびに開発用の証明書を API で作り、上限に達して失敗した（2026-12）。archive だけ `CODE_SIGN_IDENTITY="Apple Distribution"` にする手は、自動署名では「conflicting code signing identity」で通らない（[Forums 713058](https://developer.apple.com/forums/thread/713058)）
+  - 書き出しは archive の署名に入っている entitlements しか引き継がない（署名の無いものは App Group などが落ちる）。そのため archive のあと、各バンドルをそのターゲットの entitlements で ad-hoc 署名（証明書なし）してから書き出す。entitlements の `$(…)` はビルド設定で展開し、署名に入ったことを確かめる
 - 版は `1.0`、ビルド番号はこのワークフローの実行番号＋100（`BUILD_NUMBER_OFFSET`。最初のビルド 1〜4 は nasa9084/capsulets から送ったので、それより大きくするため）。送るたびに増える。失敗した実行の「Re-run」は同じ番号になるので、送り直すときは新しく Run workflow する
 - チーム ID は `project.yml` の先頭の `APP_STORE_TEAM_ID`（`DEVELOPMENT_TEAM` に入る）。秘密ではないのでリポジトリに書く
 - 外のパッケージには依存していないので、署名のステップで外のコードがビルドされることはない
@@ -59,7 +61,7 @@ API でできること・手でやること（Apple の説明で確かめたこ�
    1. App IDs を登録（Explicit）: `tech.web-apps.wherebook`。Capabilities は何もオンにしない（App Group なし）
 2. [App Store Connect](https://appstoreconnect.apple.com/) → アプリ → ＋ → 新規 App を作る。プラットフォーム iOS、言語は日本語、Bundle ID は上の `tech.web-apps.wherebook`、SKU は自由（例 `wherebook`）。名前は App Store に出す名前（ほかのアプリと重ねられない。使われていたら少し変える）
 3. App Store Connect → ユーザとアクセス → 統合 → App Store Connect API → チームキー → ＋。名前は自由（例 `GitHub Actions`）、アクセスは **Admin**。作ったら次の 3 つを控える: キー ID、画面の上の Issuer ID、.p8 ファイル（**ダウンロードは 1 回だけ**）
-3a. （自動署名の archive は開発用プロファイルも作るため）[Devices](https://developer.apple.com/account/resources/devices/list) に端末を 1 台以上登録する（iPhone の UDID。無いと「No profiles」になることがある）
+3a. （不要になった）以前は archive が開発用プロファイルを作るため [Devices](https://developer.apple.com/account/resources/devices/list) に端末の登録が要った。いまの archive は署名しないので要らない
 4. GitHub → Settings → Environments → New environment → 名前 `testflight`
    1. Deployment branches and tags → Selected branches → `main` だけを足す
    2. Environment secrets に 3 つ足す: `ASC_KEY_ID`（キー ID）、`ASC_ISSUER_ID`（Issuer ID）、`ASC_KEY_P8`（.p8 をテキストで開いた中身すべて。`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで）
@@ -71,7 +73,8 @@ API でできること・手でやること（Apple の説明で確かめたこ�
 うまくいかないとき:
 
 - 「cloud-managed distribution certificates」の権限エラー: キーの役割が Admin か確かめる。Admin でも出るときは、Apple 側の権限の更新が要った例がある（[Forums 810658](https://developer.apple.com/forums/thread/810658)、Developer Technical Support に連絡して直った）
-- 「No profiles for ...」: Devices に端末が 1 台も無いか、手順 1 の App ID（大文字小文字まで）がそろっているか、チーム ID が合っているかを確かめる
+- 「No profiles for ...」: 手順 1 の App ID（大文字小文字まで）がそろっているか、チーム ID が合っているかを確かめる
+- 「maximum number of certificates」: 以前の archive が作った開発用の証明書（Certificates の一覧で「Created via API」の Apple Development）がたまっている。使っていないものを Revoke する（App Store に出したアプリには影響しない）
 - 「No suitable application records were found」: 手順 2 のアプリが無いか、Bundle ID が違う
 
 - Xcode: 2026-04-28 から、App Store Connect に送るアプリは Xcode 26 以降・iOS 26 SDK 以降でのビルドが必要（[Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a)）。いまの CI は入っている最新の Xcode（27）を使うので満たす。最低 OS は iOS 17.0 で、求められている iOS 13 以上を満たす
