@@ -1,6 +1,6 @@
-name: Capsulets
+name: Wherebook
 options:
-  bundleIdPrefix: com.nasa9084
+  bundleIdPrefix: tech.web-apps.wherebook
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -9,178 +9,13 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
-    # ---- Bundle IDs of the standalone apps. Changing them here updates every target, App Group and extension ID ----
-    # An ID cannot be changed once the app is on the App Store
-    # The small-tools edition of Capsulets (without the keyboard and the location log)
-    CAPSULETS_LITE_BUNDLE_ID: tech.web-apps.capsulets
-    # Kanaria: the keyboard app. The extension is <this ID>.keyboard (lowercase: the App ID registered with Apple is lowercase, and IDs must match exactly) and the App Group is group.<this ID>
-    KEYBOARD_APP_BUNDLE_ID: tech.web-apps.kanaria
-    # Wherebook: the location logging app
+    # Wherebook: the location logging app. An ID cannot be changed once the app is on the App Store
     LOCATIONLOG_APP_BUNDLE_ID: tech.web-apps.wherebook
     # Apple Developer Program team ID (10 alphanumeric characters; not a secret).
-    # Used only to sign Kanaria and Wherebook for the App Store (.github/workflows/testflight.yml).
+    # Used only to sign Wherebook for the App Store (.github/workflows/testflight.yml).
     # If empty, the TestFlight upload does nothing. Regular (unsigned) builds are unaffected
     APP_STORE_TEAM_ID: "N39449B642"
-packages:
-  # The kana-kanji conversion engine (with dictionary). It goes into the keyboard, so pin the version so it does not change to a new one on its own
-  AzooKeyKanaKanjiConverter:
-    url: https://github.com/azooKey/AzooKeyKanaKanjiConverter
-    exactVersion: 0.11.2
 targets:
-  Capsulets:
-    type: application
-    platform: iOS
-    sources:
-      - Sources
-      - Shared
-    dependencies:
-      - target: CapsuletsKeyboard
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets
-        CODE_SIGN_ENTITLEMENTS: Entitlements/Capsulets.entitlements
-        GENERATE_INFOPLIST_FILE: YES
-        # Items from this file (URL scheme and so on) are added to the generated Info.plist
-        INFOPLIST_FILE: Supporting/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Capsulets
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    scheme: {}
-
-  # The Japanese input keyboard (flick)
-  CapsuletsKeyboard:
-    type: app-extension
-    platform: iOS
-    sources:
-      - Keyboard
-      - Shared
-    dependencies:
-      - package: AzooKeyKanaKanjiConverter
-        product: KanaKanjiConverterModuleWithDefaultDictionary
-    info:
-      path: Keyboard/Info.plist
-      properties:
-        # SideStore uses this name for the App ID name, so keep it alphanumeric
-        CFBundleDisplayName: Kana
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # The same is used for the keyboard app (KeyboardAppExtension) too
-        NSExtension: &keyboardExtension
-          NSExtensionPointIdentifier: com.apple.keyboard-service
-          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
-          NSExtensionAttributes:
-            IsASCIICapable: false
-            PrefersRightToLeft: false
-            PrimaryLanguage: ja-JP
-            # "Allow Full Access" is needed for typing sounds and for loading snippets registered in the app
-            RequestsOpenAccess: true
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.Keyboard
-        CODE_SIGN_ENTITLEMENTS: Entitlements/CapsuletsKeyboard.entitlements
-
-  # ---- Split-out apps (preparation for the App Store; not distributed yet) ----
-  # All are built from the same sources as Capsulets above. Only the folders of the capsulets the app uses are included.
-  # The location permission, background execution, and App Group are attached only to apps that use them.
-  # Build markers (SWIFT_ACTIVE_COMPILATION_CONDITIONS):
-  #   CAPSULETS_LITE  reduce the capsulets laid out in the tabs (CapsuletRegistry in Sources/App/Capsulet.swift)
-  #   NO_APP_GROUP    have no App Group. Save to UserDefaults inside the app, and skip moving Ashiato's store
-
-  # The small-utilities edition of Capsulets. Without the keyboard and Ashiato, currently only Gohan Kuji (with a single tab, no tabs are shown)
-  CapsuletsLite:
-    type: application
-    platform: iOS
-    sources:
-      - Sources/App
-      - Sources/Capsulets/FortuneMeal
-      - Sources/Capsulets/Common
-      - Sources/Assets.xcassets
-      - Shared/AppGroup.swift
-      - Shared/FortuneMeal
-      - path: Apps/CapsuletsLite/PrivacyInfo.xcprivacy
-        buildPhase: resources
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(CAPSULETS_LITE_BUNDLE_ID)
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CAPSULETS_LITE NO_APP_GROUP
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Capsulets
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        # The project-wide "1" above did not take effect for this target (the archive built for iPhone and iPad), so pin it here.
-        # iPad support makes App Store Connect require all four orientations (iPad multitasking), so pin iPhone only here
-        TARGETED_DEVICE_FAMILY: "1"
-        # Uses no encryption (the export-compliance declaration. It lets us skip the App Store Connect question)
-        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-
-  # Kanaria (the keyboard app). Its screens are the same as the Capsulets "Keyboard" tab (try-typing, settings, snippets, log)
-  KeyboardApp:
-    type: application
-    platform: iOS
-    sources:
-      - path: Apps/KeyboardApp
-        excludes: [PrivacyInfo.xcprivacy]
-      - path: Apps/KeyboardApp/PrivacyInfo.xcprivacy
-        buildPhase: resources
-      - Sources/Capsulets/Keyboard
-      - Sources/Capsulets/Common
-      - Sources/Assets.xcassets
-      - Shared/AppGroup.swift
-      - Shared/Keyboard
-    dependencies:
-      - target: KeyboardAppExtension
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID)
-        CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
-        GENERATE_INFOPLIST_FILE: YES
-        # Keep the base name alphanumeric (the Japanese name is in ja.lproj/InfoPlist.strings)
-        INFOPLIST_KEY_CFBundleDisplayName: Kanaria
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        # The project-wide "1" above did not take effect for this target (the archive built for iPhone and iPad), so pin it here.
-        # iPad support makes App Store Connect require all four orientations (iPad multitasking), so pin iPhone only here
-        TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-
-  # The keyboard itself that goes into the keyboard app. The content is the same as CapsuletsKeyboard
-  KeyboardAppExtension:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: Keyboard
-        excludes: [Info.plist]
-      - Shared/AppGroup.swift
-      - Shared/Keyboard
-      # Japanese name (ja.lproj/InfoPlist.strings). Info.plist is generated by XcodeGen, so it is excluded
-      - path: Apps/KeyboardAppExtension
-        excludes: [Info.plist, PrivacyInfo.xcprivacy]
-      - path: Apps/KeyboardAppExtension/PrivacyInfo.xcprivacy
-        buildPhase: resources
-    dependencies:
-      - package: AzooKeyKanaKanjiConverter
-        product: KanaKanjiConverterModuleWithDefaultDictionary
-    info:
-      path: Apps/KeyboardAppExtension/Info.plist
-      properties:
-        # Name shown in the Keyboards list in the Settings app
-        CFBundleDisplayName: Kanaria
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension: *keyboardExtension
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_APP_BUNDLE_ID).keyboard
-        CODE_SIGN_ENTITLEMENTS: Entitlements/KeyboardApp.entitlements
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
-        TARGETED_DEVICE_FAMILY: "1"
-
   # Wherebook (the location log app). It has no App Group (no extension to share with)
   LocationLogApp:
     type: application
@@ -196,6 +31,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LOCATIONLOG_APP_BUNDLE_ID)
+        # No App Group: save to UserDefaults inside the app, and skip moving the old store
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_APP_GROUP
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
@@ -212,74 +48,25 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-  # ---- Below here is for tests (not included in the distributed IPA) ----
+  # ---- Below here is for tests (not included in the distributed app) ----
 
-  # The keyboard screen and logic placed inside an ordinary app. Tests are run against this app
-  KeyboardTestHost:
-    type: application
-    platform: iOS
-    sources:
-      # Do not use the keyboard extension's Info.plist (if used, iOS would treat this app as an extension)
-      - path: Keyboard
-        excludes: [Info.plist]
-      - Shared
-      - Tests/KeyboardTestHost
-    dependencies:
-      - package: AzooKeyKanaKanjiConverter
-        product: KanaKanjiConverterModuleWithDefaultDictionary
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardTestHost
-        # Leave it empty, or XcodeGen would use the Info.plist in the sources (the keyboard extension's)
-        INFOPLIST_FILE: ""
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-
-  # Logic tests (no screen)
-  KeyboardUnitTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources:
-      - Tests/KeyboardUnitTests
-    dependencies:
-      - target: KeyboardTestHost
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUnitTests
-        GENERATE_INFOPLIST_FILE: YES
-
-  # Tests that actually operate the screen (XCUITest)
-  KeyboardUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - Tests/KeyboardUITests
-    dependencies:
-      - target: KeyboardTestHost
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.KeyboardUITests
-        GENERATE_INFOPLIST_FILE: YES
-
-  # The app's own screens and logic placed without the keyboard extension (a test app separate from Capsulets.app).
-  # It does not use the conversion engine, so building is fast. Only the launch mechanism (@main) is swapped for the test one
+  # The app's own logic placed in an ordinary app (a test app separate from Wherebook.app).
+  # Only the launch mechanism (@main) is swapped for the test one. It is built like Wherebook: no App Group
   AppTestHost:
     type: application
     platform: iOS
     sources:
       - Sources/Capsulets
-      - Shared
-      - Sources/App/Capsulet.swift
+      - Shared/AppGroup.swift
       - Tests/AppTestHost
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppTestHost
-        # Attach a test App Group so the keyboard log (a file in the App Group) can be read and written
-        CODE_SIGN_ENTITLEMENTS: Tests/Entitlements/AppTestHost.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.AppTestHost
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_APP_GROUP
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 
-  # Tests of the app's own logic (Ashiato, Gohan Kuji, saving settings, and so on)
+  # Tests of the app's own logic (the location store, search, backup, moving the old store)
   AppUnitTests:
     type: bundle.unit-test
     platform: iOS
@@ -289,37 +76,11 @@ targets:
       - target: AppTestHost
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppUnitTests
+        PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.AppUnitTests
         GENERATE_INFOPLIST_FILE: YES
 
-  # Tests that operate the app's own screens (Gohan Kuji, keyboard settings, snippets, log)
-  AppUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - Tests/AppUITests
-    dependencies:
-      - target: AppTestHost
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.AppUITests
-        GENERATE_INFOPLIST_FILE: YES
-
-
-  # Tests that launch the split-out apps as they are and check them (run only in the nightly and manual suite standalone-ui).
+  # Tests that launch Wherebook as it is and check it (run only in the nightly and manual suite app-launch).
   # The app that launches is decided by the test's target (XCUIApplication()), so no Bundle ID is written in the tests
-  CapsuletsLiteUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - Tests/StandaloneUITests/CapsuletsLiteUITests.swift
-    dependencies:
-      - target: CapsuletsLite
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.CapsuletsLiteUITests
-        GENERATE_INFOPLIST_FILE: YES
-
   LocationLogAppUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -329,51 +90,10 @@ targets:
       - target: LocationLogApp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.LocationLogAppUITests
-        GENERATE_INFOPLIST_FILE: YES
-
-  KeyboardAppUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - Tests/StandaloneUITests/KeyboardAppUITests.swift
-    dependencies:
-      - target: KeyboardApp
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.KeyboardAppUITests
-        GENERATE_INFOPLIST_FILE: YES
-
-
-  # Tests that use the real keyboard extension in Capsulets' test-typing field (only the nightly and manual suite extension-e2e).
-  # What launches is the same Capsulets as distributed (with the extension). run-tests.sh writes the keyboard enabling into the simulator settings
-  KeyboardExtensionE2ETests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - Tests/KeyboardExtensionE2ETests
-    dependencies:
-      - target: Capsulets
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nasa9084.capsulets.tests.KeyboardExtensionE2ETests
+        PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.LocationLogAppUITests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  # Build the split-out apps together (used in build.yml only to check they are not broken. Not distributed)
-  StandaloneApps:
-    build:
-      targets:
-        CapsuletsLite: all
-        KeyboardApp: all
-        LocationLogApp: all
-
-  # Schemes for App Store export (used by the archive step in .github/workflows/testflight.yml). Built in Release
-  Kanaria:
-    build:
-      targets:
-        KeyboardApp: all
-    archive:
-      config: Release
+  # Schemes for App Store export (used by the archive step in .github/workflows/testflight.yml) and the build check. Built in Release
   Wherebook:
     build:
       targets:
@@ -381,52 +101,22 @@ schemes:
     archive:
       config: Release
 
-  # All tests run with this scheme. Which tests run is chosen by the suites in .github/scripts/run-tests.sh
+  # Unit tests. Which tests run is chosen by the suites in .github/scripts/run-tests.sh
   Tests:
     build:
       targets:
-        KeyboardTestHost: all
         AppTestHost: all
-        KeyboardUnitTests: [test]
-        KeyboardUITests: [test]
         AppUnitTests: [test]
-        AppUITests: [test]
     test:
       targets:
-        - KeyboardUnitTests
         - AppUnitTests
-        - KeyboardUITests
-        - AppUITests
 
-  # The launch test for the split-out apps. A separate scheme so the Tests scheme that runs on PRs does not get heavier to build
-  StandaloneTests:
+  # The launch test for Wherebook. A separate scheme so the Tests scheme that runs on PRs does not get heavier to build
+  AppLaunchTests:
     build:
       targets:
-        CapsuletsLite: all
         LocationLogApp: all
-        CapsuletsLiteUITests: [test]
         LocationLogAppUITests: [test]
     test:
       targets:
-        - CapsuletsLiteUITests
         - LocationLogAppUITests
-
-  # The keyboard app includes an extension with the conversion engine, so use a separate scheme so build times can be measured separately
-  KeyboardAppTests:
-    build:
-      targets:
-        KeyboardApp: all
-        KeyboardAppUITests: [test]
-    test:
-      targets:
-        - KeyboardAppUITests
-
-  # Tests of the real keyboard extension
-  ExtensionE2E:
-    build:
-      targets:
-        Capsulets: all
-        KeyboardExtensionE2ETests: [test]
-    test:
-      targets:
-        - KeyboardExtensionE2ETests

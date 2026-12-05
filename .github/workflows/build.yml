@@ -1,0 +1,79 @@
+name: Build
+
+# Check that Wherebook builds and that the built app contains only the permissions and settings it uses.
+# Nothing is published from here (distribution is TestFlight only: testflight.yml)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Grant no permissions by default. Give only the needed permissions to the jobs that need them
+permissions: {}
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MARKETING_VERSION: "1.0"
+
+jobs:
+  # The build runs code fetched from outside (XcodeGen),
+  # so this job gets read-only permissions and no persisted token
+  build:
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Select the newest Xcode and install XcodeGen (pinned version, hash-checked), then generate the project
+      - name: Set up Xcode and generate the project
+        run: .github/scripts/setup-xcode.sh
+
+      - name: Build (unsigned)
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          start=$SECONDS
+          xcodebuild \
+            -project Wherebook.xcodeproj \
+            -scheme Wherebook \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          echo "- Wherebook のビルド: $((SECONDS - start)) 秒" >> "$GITHUB_STEP_SUMMARY"
+
+      # Check that the app contains only the permissions and settings it uses
+      - name: Check the built app
+        run: |
+          P=build/Build/Products/Release-iphoneos
+          APP=LocationLogApp.app
+          fail=0
+          get() { /usr/libexec/PlistBuddy -c "Print :$2" "$P/$1/Info.plist" 2>/dev/null; }
+          expect() { if [ "$2" != "$3" ]; then echo "::error::$1: 「$3」のはずが「$2」"; fail=1; fi; }
+          echo "$APP: $(get "$APP" CFBundleIdentifier) / $(get "$APP" CFBundleDisplayName)"
+          [ -f "$P/$APP/PrivacyInfo.xcprivacy" ] || { echo "::error::$APP に PrivacyInfo.xcprivacy がない"; fail=1; }
+          expect "LocationLogApp CFBundleIdentifier" "$(get "$APP" CFBundleIdentifier)" tech.web-apps.wherebook
+          expect "LocationLogApp CFBundleURLTypes" "$(get "$APP" CFBundleURLTypes)" ""
+          # iPhone only (UIDeviceFamily = [1]). With iPad, App Store Connect requires all four orientations
+          expect "LocationLogApp UIDeviceFamily:0" "$(get "$APP" UIDeviceFamily:0)" 1
+          expect "LocationLogApp UIDeviceFamily:1" "$(get "$APP" UIDeviceFamily:1)" ""
+          expect "LocationLogApp ITSAppUsesNonExemptEncryption" "$(get "$APP" ITSAppUsesNonExemptEncryption)" false
+          # Location, and background location recording (this is what the app is for)
+          expect "LocationLogApp UIBackgroundModes" "$(get "$APP" UIBackgroundModes:0)" location
+          [ -n "$(get "$APP" NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::足あとのアプリに位置情報の説明がない"; fail=1; }
+          # No extensions
+          [ ! -d "$P/$APP/PlugIns" ] || { echo "::error::$APP に拡張機能が入っている"; fail=1; }
+          [ -f "$P/$APP/ja.lproj/InfoPlist.strings" ] || { echo "::error::$APP に日本語の名前がない"; fail=1; }
+          exit $fail
