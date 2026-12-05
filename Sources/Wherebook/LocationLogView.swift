@@ -55,7 +55,7 @@ struct LocationLogView: View {
 
 // MARK: - By time
 
-/// Pick a period to show the movement during it on the map, and the movements in a list
+/// Pick a period to show the movement during it on the map
 struct TimelineSearchView: View {
     @Binding var start: Date
     @Binding var end: Date
@@ -64,63 +64,6 @@ struct TimelineSearchView: View {
     @State private var position: MapCameraPosition = .automatic
     /// The time chosen with the slider (nil until touched, and no marker is shown on the map)
     @State private var scrubTime: Date?
-    /// The stage of the list drawer
-    @State private var sheet: SheetDetent = .half
-    /// The change in height while the handle is being dragged (positive when pulled up)
-    @State private var dragOffset: CGFloat = 0
-
-    enum SheetDetent: CaseIterable {
-        /// Handle only (to see the map large)
-        case collapsed
-        case half
-        case expanded
-    }
-
-    private static let handleHeight: CGFloat = 28
-
-    private func sheetHeight(in available: CGFloat, for detent: SheetDetent? = nil) -> CGFloat {
-        switch detent ?? sheet {
-        case .collapsed: Self.handleHeight
-        case .half: available * 0.5
-        case .expanded: available * 0.85
-        }
-    }
-
-    /// The handle above the list. Switch stages by dragging up or down, or by tapping
-    private func sheetHandle(available: CGFloat) -> some View {
-        Capsule()
-            .fill(Color.secondary.opacity(0.5))
-            .frame(width: 40, height: 5)
-            .frame(maxWidth: .infinity)
-            .frame(height: Self.handleHeight)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture()
-                    .onChanged { value in
-                        let current = sheetHeight(in: available)
-                        let proposed = current - value.translation.height
-                        let clamped = min(max(proposed, Self.handleHeight), available * 0.85)
-                        dragOffset = clamped - current
-                    }
-                    .onEnded { value in
-                        // Snap to the stage closest to the height where the finger lifted (adding some momentum)
-                        let target = sheetHeight(in: available) - value.predictedEndTranslation.height
-                        let nearest = SheetDetent.allCases.min {
-                            abs(sheetHeight(in: available, for: $0) - target)
-                                < abs(sheetHeight(in: available, for: $1) - target)
-                        } ?? .half
-                        withAnimation(.snappy(duration: 0.25)) {
-                            sheet = nearest
-                            dragOffset = 0
-                        }
-                    }
-            )
-            .onTapGesture {
-                withAnimation(.snappy(duration: 0.25)) {
-                    sheet = sheet == .collapsed ? .half : .collapsed
-                }
-            }
-    }
 
     private var spansMultipleDays: Bool {
         !Calendar.current.isDate(start, inSameDayAs: end)
@@ -150,70 +93,30 @@ struct TimelineSearchView: View {
             .padding(.horizontal)
             .padding(.bottom, 8)
 
-            // Overlay the list on the map like a drawer. Pulling the handle above the list down makes the map larger
-            GeometryReader { geometry in
-                let height = sheetHeight(in: geometry.size.height)
-                ZStack(alignment: .bottom) {
-                    Map(position: $position) {
-                        if result.path.count >= 2 {
-                            MapPolyline(coordinates: result.path)
-                                .stroke(.blue, lineWidth: 3)
-                        }
-                        UserAnnotation()
-                        if let scrubTime, let coordinate = result.coordinate(at: scrubTime) {
-                            Annotation("", coordinate: coordinate) {
-                                Circle()
-                                    .fill(Color.orange)
-                                    .stroke(Color.white, lineWidth: 3)
-                                    .frame(width: 20, height: 20)
-                                    .shadow(radius: 2)
-                            }
-                        }
+            Map(position: $position) {
+                if result.path.count >= 2 {
+                    MapPolyline(coordinates: result.path)
+                        .stroke(.blue, lineWidth: 3)
+                }
+                UserAnnotation()
+                if let scrubTime, let coordinate = result.coordinate(at: scrubTime) {
+                    Annotation("", coordinate: coordinate) {
+                        Circle()
+                            .fill(Color.orange)
+                            .stroke(Color.white, lineWidth: 3)
+                            .frame(width: 20, height: 20)
+                            .shadow(radius: 2)
                     }
-                    // Shift the map's content up by the amount hidden by the list
-                    .safeAreaPadding(.bottom, height)
-
-                    VStack(spacing: 0) {
-                        sheetHandle(available: geometry.size.height)
-                    List {
-                        if result.rows.isEmpty {
-                            Text("この期間の記録はありません")
-                                .foregroundStyle(.secondary)
-                        }
-                        ForEach(result.rows) { row in
-                            Button {
-                                if let coordinate = row.coordinate {
-                                    position = .region(MKCoordinateRegion(
-                                        center: coordinate, latitudinalMeters: 600, longitudinalMeters: 600
-                                    ))
-                                }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "figure.walk")
-                                        .foregroundStyle(Color.blue)
-                                        .frame(width: 24)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(row.title)
-                                            .foregroundStyle(Color.primary)
-                                        Text("\(LocationQueries.rangeText(from: row.start, to: row.end, showsDate: spansMultipleDays))　\(row.detail)")
-                                            .font(.footnote)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .listStyle(.plain)
-                    }
-                    .frame(height: height + dragOffset, alignment: .top)
-                    // The map is drawn down to the bottom of the screen (behind the tab bar), so extend the drawer's background to the bottom to hide it
-                    .background(
-                        UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                            .fill(Color(uiColor: .systemBackground))
-                            .shadow(color: .black.opacity(0.15), radius: 6, y: -1)
-                            // On iOS 27 the map is drawn under the right side (the tab column) too, so extend it sideways to hide it
-                            .ignoresSafeArea(edges: [.bottom, .horizontal])
-                    )
+                }
+            }
+            .overlay(alignment: .top) {
+                if result.pointCount == 0 {
+                    Text("この期間の記録はありません")
+                        .font(.footnote)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 8)
                 }
             }
         }
@@ -244,8 +147,6 @@ struct TimelineSearchView: View {
                             .replacingOccurrences(of: "〜", with: ""))
                             .monospacedDigit()
                             .foregroundStyle(Color.primary)
-                        Text(scrubTitle(at: time))
-                            .lineLimit(1)
                     }
                     Spacer()
                 }
@@ -253,10 +154,6 @@ struct TimelineSearchView: View {
                 .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private func scrubTitle(at time: Date) -> String {
-        result.row(at: time) == nil ? "" : "移動中"
     }
 
     private func setDay(offset: Int) {

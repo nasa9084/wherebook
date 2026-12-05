@@ -1,17 +1,6 @@
 import CoreLocation
 import Foundation
 
-/// One movement within a period
-struct TimelineRow: Identifiable {
-    let id = UUID()
-    let start: Date
-    let end: Date?
-    let title: String
-    let detail: String
-    /// Where the movement started (used to move the map to it)
-    let coordinate: CLLocationCoordinate2D?
-}
-
 /// The result of looking up a period
 struct TimelineResult {
     /// One point of the line drawn on the map (when and where the person was)
@@ -22,7 +11,6 @@ struct TimelineResult {
 
     /// Points in time order (thinned out when there are many)
     var samples: [Sample] = []
-    var rows: [TimelineRow] = []
     var pointCount = 0
 
     var path: [CLLocationCoordinate2D] {
@@ -55,11 +43,6 @@ struct TimelineResult {
             longitude: before.coordinate.longitude + (after.coordinate.longitude - before.coordinate.longitude) * ratio
         )
     }
-
-    /// The movement at that time
-    func row(at time: Date) -> TimelineRow? {
-        rows.last { $0.start <= time && time <= ($0.end ?? .distantFuture) }
-    }
 }
 
 @MainActor
@@ -81,43 +64,7 @@ enum LocationQueries {
             result.samples.append(TimelineResult.Sample(time: last.timestamp, coordinate: last.coordinate))
         }
 
-        result.rows = moveRows(points)
         return result
-    }
-
-    /// Records this far apart (or more) in time belong to different movements (no records means the person was not moving)
-    nonisolated static let moveGap: TimeInterval = 30 * 60
-
-    /// Split the points into runs at long gaps, and make one row for each run that moved far enough
-    static func moveRows(_ points: [LocationPoint]) -> [TimelineRow] {
-        var rows: [TimelineRow] = []
-        var run: [LocationPoint] = []
-        for point in points {
-            if let last = run.last, point.timestamp.timeIntervalSince(last.timestamp) >= moveGap {
-                rows.append(contentsOf: moveRow(run))
-                run = []
-            }
-            run.append(point)
-        }
-        rows.append(contentsOf: moveRow(run))
-        return rows
-    }
-
-    private static func moveRow(_ segment: [LocationPoint]) -> [TimelineRow] {
-        guard segment.count >= 2, let first = segment.first, let last = segment.last else { return [] }
-        var distance: CLLocationDistance = 0
-        for (previous, next) in zip(segment, segment.dropFirst()) {
-            distance += next.location.distance(from: previous.location)
-        }
-        // Things that barely moved are error jitter, so do not show them
-        guard distance >= 100 else { return [] }
-        return [TimelineRow(
-            start: first.timestamp,
-            end: last.timestamp,
-            title: "移動",
-            detail: "約\(distanceText(distance))・\(durationText(from: first.timestamp, to: last.timestamp))",
-            coordinate: first.coordinate
-        )]
     }
 
     // MARK: - By place

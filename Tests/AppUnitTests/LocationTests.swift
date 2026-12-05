@@ -47,52 +47,25 @@ class LocationStoreTestCase: XCTestCase {
     }
 }
 
-/// The movement rows when looked up by period (built from points only)
+/// Looking up by period (built from points only)
 final class TimelineQueryTests: LocationStoreTestCase {
     private func timeline() -> TimelineResult {
         try? store.modelContext.save()
         return LocationQueries.timeline(from: time(-60), to: time(300))
     }
 
-    func testOnlyPointsGivesOneMove() {
+    func testPointsAreCountedAndSampled() {
         addPoint(at: 10, north: 0)
         addPoint(at: 20, north: 1000)
         let result = timeline()
-        XCTAssertEqual(result.rows.count, 1)
-        XCTAssertEqual(result.rows.first?.title, "移動")
         XCTAssertEqual(result.pointCount, 2)
         XCTAssertEqual(result.samples.count, 2)
-    }
-
-    /// Records 30 minutes or more apart are different movements
-    func testLongGapSplitsMoves() {
-        for (index, minute) in [10.0, 20, 30].enumerated() {
-            addPoint(at: minute, north: Double(index) * 500)
-        }
-        for (index, minute) in [100.0, 110, 120].enumerated() {
-            addPoint(at: minute, north: 5000 + Double(index) * 500)
-        }
-        let rows = timeline().rows
-        XCTAssertEqual(rows.count, 2)
-        XCTAssertEqual(rows[0].start, time(10))
-        XCTAssertEqual(rows[0].end, time(30))
-        XCTAssertTrue(rows[0].detail.contains("1.0 km"), rows[0].detail)
-        XCTAssertEqual(rows[1].start, time(100))
-        XCTAssertNotNil(rows[1].coordinate)
-    }
-
-    /// Things that barely moved (under 100 m) are error jitter, so they are not shown as movement
-    func testJitterIsNotAMove() {
-        addPoint(at: 70, north: 0)
-        addPoint(at: 80, north: 30)
-        addPoint(at: 90, north: 60)
-        XCTAssertTrue(timeline().rows.isEmpty)
+        XCTAssertEqual(result.samples.map(\.time), [time(10), time(20)])
     }
 
     func testPointsOutsidePeriodAreIgnored() {
         addPoint(at: -300, north: 0)
         addPoint(at: -290, north: 5000)
-        XCTAssertTrue(timeline().rows.isEmpty)
         XCTAssertEqual(timeline().pointCount, 0)
     }
 
@@ -101,7 +74,7 @@ final class TimelineQueryTests: LocationStoreTestCase {
         addLegacyVisit(from: 0, to: 60)
         addPoint(at: 10, north: 0)
         addPoint(at: 20, north: 1000)
-        XCTAssertEqual(timeline().rows.count, 1)
+        XCTAssertEqual(timeline().pointCount, 2)
         XCTAssertEqual(LocationQueries.periods(near: coordinate(north: 0), radius: 200).count, 1)
     }
 
@@ -164,15 +137,6 @@ final class TimelineCoordinateTests: XCTestCase {
         let result = TimelineResult(samples: [sample(0, 43)])
         XCTAssertEqual(latitude(result, at: -1), 43)
         XCTAssertEqual(latitude(result, at: 1), 43)
-    }
-
-    func testRowAtTime() {
-        let first = TimelineRow(start: base, end: base.addingTimeInterval(600), title: "移動", detail: "", coordinate: nil)
-        let open = TimelineRow(start: base.addingTimeInterval(1200), end: nil, title: "移動", detail: "", coordinate: nil)
-        let result = TimelineResult(rows: [first, open])
-        XCTAssertEqual(result.row(at: base.addingTimeInterval(300))?.start, base)
-        XCTAssertNil(result.row(at: base.addingTimeInterval(900)))
-        XCTAssertEqual(result.row(at: base.addingTimeInterval(99_999))?.start, base.addingTimeInterval(1200))
     }
 }
 
