@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Location log (Ashiato). Records location points even while the app is closed. Stays are not recorded -->
+	<!-- Wherebook. Records location points even while the app is closed. Stays are not recorded -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>通った場所の記録を、あとから調べられるようにします。記録はこの iPhone の中だけに保存します。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

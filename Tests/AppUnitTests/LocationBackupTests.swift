@@ -1,7 +1,7 @@
 import XCTest
 @testable import AppTestHost
 
-/// Exporting and importing Ashiato backups
+/// Exporting and importing Wherebook backups
 final class LocationBackupTests: LocationStoreTestCase {
     private func samplePoints() -> [LocationBackup.Point] {
         [

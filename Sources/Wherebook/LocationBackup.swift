@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import zlib
 
-/// Write Ashiato's location points out to, and read them from, a single file (JSON compressed with gzip).
+/// Write Wherebook's location points out to, and read them from, a single file (JSON compressed with gzip).
 /// The destination is chosen in iOS "Files", so it can go anywhere that appears in Files, such as Google Drive or iCloud Drive
 struct LocationBackup: Codable {
     struct Point: Codable {

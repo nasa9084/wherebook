@@ -52,7 +52,7 @@ struct LocationLogSettingsView: View {
                 Section("記録") {
                     LabeledContent("記録した点", value: "\(pointCount)件")
                     LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
-                    if let status = LocationStore.shared.migrationStatusText {
+                    if let status = LocationStore.shared.openStatusText {
                         Text(status)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -150,7 +150,7 @@ struct LocationLogSettingsView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        return "capsulets-footprints-\(formatter.string(from: Date())).json"
+        return "wherebook-\(formatter.string(from: Date())).json"
     }
 
     private func exportBackup() {

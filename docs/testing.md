@@ -6,10 +6,10 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 
 | ターゲット | 中身 | 載せるアプリ |
 | --- | --- | --- |
-| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存先の移し替え） | `AppTestHost` |
+| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存） | `AppTestHost` |
 | `LocationLogAppUITests` | Wherebook が起動して画面が出る。起動しても、設定を開いても、位置情報の許可を求めない | `LocationLogApp`（配布するものと同じターゲット） |
 
-- `AppTestHost` は、アプリ本体のロジックをふつうのアプリに置いたもの（Wherebook と同じ `NO_APP_GROUP` でビルドする）。画面はなく、位置の記録も始めない
+- `AppTestHost` は、アプリ本体のロジックをふつうのアプリに置いたもの（Wherebook と同じく App Group なし）。画面はなく、位置の記録も始めない
 - テスト用で、配布するアプリには入らない。Bundle ID は `tech.web-apps.wherebook.tests.*`（シミュレータでだけ使う）
 - `LocationLogApp` を起動するテストは、起動するアプリをテストのターゲット（`project.yml` の dependencies）で決める（`XCUIApplication()`）。
   Bundle ID はテストに書かないので、`project.yml` の先頭で ID を変えてもテストは直さなくてよい
