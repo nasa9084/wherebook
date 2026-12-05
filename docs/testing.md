@@ -1,59 +1,59 @@
-# テスト
+# Testing
 
-Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`）の上だけで動かす。
+There is no Mac, so tests run only on GitHub Actions (`.github/workflows/test.yml`).
 
-## テストの種類
+## Test targets
 
-| ターゲット | 中身 | 載せるアプリ |
+| Target | What it covers | Host app |
 | --- | --- | --- |
-| `AppUnitTests` | アプリ本体のロジック（足あとの検索・バックアップ・保存） | `AppTestHost` |
-| `LocationLogAppUITests` | Wherebook が起動して画面が出る。起動しても、設定を開いても、位置情報の許可を求めない | `LocationLogApp`（配布するものと同じターゲット） |
+| `AppUnitTests` | The app's logic (searching, backup, and storage of location records) | `AppTestHost` |
+| `LocationLogAppUITests` | Wherebook launches and shows its screen, and asks for no location permission on launch or when opening Settings | `LocationLogApp` (the same target that is distributed) |
 
-- `AppTestHost` は、アプリ本体のロジックをふつうのアプリに置いたもの（Wherebook と同じく App Group なし）。画面はなく、位置の記録も始めない
-- テスト用で、配布するアプリには入らない。Bundle ID は `tech.web-apps.wherebook.tests.*`（シミュレータでだけ使う）
-- `LocationLogApp` を起動するテストは、起動するアプリをテストのターゲット（`project.yml` の dependencies）で決める（`XCUIApplication()`）。
-  Bundle ID はテストに書かないので、`project.yml` の先頭で ID を変えてもテストは直さなくてよい
-- `LocationLogApp` を起動するテストは、PR で使う `Tests` スキームとは別のスキーム（`AppLaunchTests`）でビルドする
+- `AppTestHost` is a plain app that contains the app's logic (no App Group, same as Wherebook). It has no screen and does not start recording
+- It is for tests only and is not part of the distributed app. Its Bundle IDs are `tech.web-apps.wherebook.tests.*` (used only on the simulator)
+- Tests that launch `LocationLogApp` get the app to launch from the test target (dependencies in `project.yml`, via `XCUIApplication()`).
+  No Bundle ID is written in the tests, so changing the IDs at the top of `project.yml` needs no test changes
+- Tests that launch `LocationLogApp` are built with a separate scheme (`AppLaunchTests`), not the `Tests` scheme used for PRs
 
-## ビルドの確認（`.github/workflows/build.yml`）
+## Build check (`.github/workflows/build.yml`)
 
-テストとは別に、`build.yml` も PR と main への push のたびに動く。何も配布しない（配布は `testflight.yml` を手で動かしたときだけ）。
+Apart from the tests, `build.yml` also runs on every PR and push to main. It distributes nothing (distribution happens only when `testflight.yml` is run manually).
 
-- `build` ジョブ: Wherebook（スキーム `Wherebook`）を署名なしの Release でビルドする
-- そのあと、アプリの Info.plist などを確かめる（PrivacyInfo.xcprivacy があること、iPhone だけ、Bundle ID、位置情報の説明と裏での位置の記録、拡張機能がないこと、ホーム画面の名前が Wherebook で言語別の上書きがないこと、など）。違っていればジョブが失敗する
-- テストのワークフローとは何も共有しない（キャッシュも成果物も渡さない）
+- `build` job: builds Wherebook (scheme `Wherebook`) as an unsigned Release build
+- Then it checks the app's Info.plist and contents (PrivacyInfo.xcprivacy is present, iPhone only, Bundle ID, location usage descriptions and background location, no extensions, the home-screen name is Wherebook with no localized override, and so on). The job fails if anything differs
+- It shares nothing with the test workflow (no caches or artifacts)
 
-## いつ何が動くか
+## What runs when
 
-| いつ | スイート |
+| When | Suites |
 | --- | --- |
-| PR と main への push | `unit app-launch` |
-| 毎晩 2:23（日本時間） | `all`（スイートごとに別のジョブ） |
-| 手動 | 選んだもの |
+| PRs and pushes to main | `unit app-launch` |
+| Nightly at 2:23 JST | `all` (one job per suite) |
+| Manual | Whatever you choose |
 
-- 外のパッケージに依存しないので、ビルドは短い。かかる時間は Actions の実行の Summary（Run の所要時間）に出る
-- スイート
+- There are no external package dependencies, so builds are short. The time taken is in the Actions run Summary (run duration)
+- Suites
   - `unit`: `AppUnitTests`
-  - `app-launch`: Wherebook（`LocationLogApp`）そのものの起動の確かめ
-  - `all` は `unit` と `app-launch`
-- ユニットテストと UI テストの各スイートは、別々の `xcodebuild test-without-building` で動かす（ビルドは 1 回だけ）
-- UI テストは、失敗したものだけもう 1 回動かす（シミュレータがまれにアプリを起動できないため）。2 回とも失敗したら失敗になる。もう 1 回で通ったテストはログの `Test Case ... failed` で分かる
-- 毎晩の実行が失敗すると、Actions に失敗した実行として残る
-- リポジトリの変数 `UI_TESTS_ON_PUSH` を `false` にすると、PR と push では `app-launch` も止まり `unit` だけになる
-- 失敗したときは、実行の Artifacts の `test-results` に `.xcresult` が入っている
+  - `app-launch`: launch checks for Wherebook (`LocationLogApp`) itself
+  - `all`: `unit` and `app-launch`
+- Unit test and UI test suites run in separate `xcodebuild test-without-building` invocations (the build happens only once)
+- UI tests rerun only the failed tests once (the simulator occasionally fails to launch the app). A test fails only if it fails both times. Tests that passed on the rerun show up as `Test Case ... failed` in the log
+- A failed nightly run stays in Actions as a failed run
+- Setting the repository variable `UI_TESTS_ON_PUSH` to `false` stops `app-launch` on PRs and pushes, leaving only `unit`
+- When something fails, the run's `test-results` artifact contains the `.xcresult` bundles
 
-## 手で動かす
+## Running manually
 
-Actions → Test → Run workflow で、ブランチと「動かすスイート」（空白区切り、例: `unit app-launch`）を入れる。
+In Actions → Test → Run workflow, choose the branch and enter the suites to run (space-separated, e.g. `unit app-launch`).
 
 ```sh
-gh workflow run test.yml --ref <ブランチ> -f suites="unit app-launch"
+gh workflow run test.yml --ref <branch> -f suites="unit app-launch"
 ```
 
-## テストの足し方
+## Adding tests
 
-- ロジックで確かめられるものは、ユニットテスト（`Tests/AppUnitTests/`）に書く。速くて安定する
-- 画面を実際に操作しないと確かめられないものだけ、UI テストに書く。決まった時間待つのではなく、表示が変わるのを待つ
-- 新しいテストのクラスは、既存のスイートに自動で入る
-- 新しいファイルは `project.yml` のフォルダに置けば、そのターゲットに入る
-- 製品のコードにテスト用のしかけを足すときは、テストが設定しない限り何も変わらない形にする
+- Anything that can be checked through logic goes in unit tests (`Tests/AppUnitTests/`). They are fast and stable
+- Only what needs real interaction with the screen goes in UI tests. Wait for the display to change instead of waiting a fixed time
+- New test classes are picked up by the existing suites automatically
+- New files placed in a folder listed in `project.yml` join that target
+- When adding a test hook to production code, make sure it changes nothing unless a test sets it

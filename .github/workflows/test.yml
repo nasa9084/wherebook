@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 動かすスイート（空白区切り。unit / app-launch / all）
+        description: Suites to run (space-separated; unit / app-launch / all)
         type: string
         default: all
 
