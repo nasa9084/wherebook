@@ -1,63 +1,39 @@
-# Capsulets
+# Wherebook（足あと）
 
-自分用の小さなアプリ（capsulet）をひとつにまとめたiOSアプリ。画面下部のタブで capsulet を切り替える。
+自作の位置情報の記録アプリ（iOS）。位置をバックグラウンドで記録して、時間から・地図から調べる。記録は端末の中だけに保存する。
 
-| capsulet | 内容 |
+アプリは `LocationLogApp`。
+
+| | Bundle ID |
 | --- | --- |
-| ごはんくじ | 食事の候補を複数選んで、ボタンを押すとその中から1つ選ばれる |
-| 足あと | 位置をバックグラウンドで記録して、時間から・地図から調べる。記録は端末の中だけに保存 |
-| キーボード | 日本語入力キーボード（フリック）の使い方と試し打ち、定型文の登録。キーボード本体は拡張機能 `CapsuletsKeyboard` |
+| アプリ | `tech.web-apps.wherebook` |
 
-GitHub Actionsで未署名のIPAをビルドし、SideStoreで無料Apple IDで署名してiPhoneにインストールする。
-
-## 構成
-
-- `project.yml` — XcodeGenの定義（Actions上で `.xcodeproj` を生成する。プロジェクトファイルはコミットしない）
-- `Sources/App/` — タブの土台。`Capsulet.swift` の `CapsuletRegistry` に並べたものがタブになる
-- `Sources/Capsulets/<名前>/` — 各 capsulet の画面
-- `Shared/` — データまわりのコード（ウィジェットを作るときは拡張機能と共有する）
-  - `AppGroup.swift` — 共有の保存先。capsulet ごとに `CapsuletStorage(prefix:)` でキーに接頭辞を付ける
-  - `Shared/<名前>/` — 各 capsulet のデータ
-- `Keyboard/` — 日本語入力キーボード（拡張機能）。かな漢字変換は [AzooKeyKanaKanjiConverter](https://github.com/azooKey/AzooKeyKanaKanjiConverter) を使う
-- `tools/draw_icon.py` — アイコン（`icon.png` と AppIcon）を生成する
-- `.github/workflows/build.yml` — mainへのpushでビルドし、次を行う
-  - `build-<番号>` リリースに `Capsulets.ipa` を添付
-  - `source` リリースの `source.json`（SideStore用ソース）を最新ビルドで上書き
-
-## 分けたアプリ（準備中）
-
-App Store に出すために、同じソースから別のアプリも作れるようにしてある（まだ配布しない。`build.yml` がビルドできるかだけを確かめる）。
-
-- Kanaria（カナリア）: キーボードだけ。ターゲットは `KeyboardApp`（＋ `KeyboardAppExtension`）、`Apps/KeyboardApp/`。Bundle ID `tech.web-apps.kanaria`（拡張機能 `tech.web-apps.kanaria.keyboard`）
-- Wherebook（足あと）: 足あとだけ。ターゲットは `LocationLogApp`、`Apps/LocationLogApp/`。Bundle ID `tech.web-apps.wherebook`
-- `CapsuletsLite`: キーボードと足あとを外した Capsulets（今はごはんくじだけ。Bundle ID `tech.web-apps.capsulets`）
-- Bundle ID とチーム ID は `project.yml` の先頭。Kanaria と Wherebook は `.github/workflows/testflight.yml` を手で動かすと TestFlight へ送れる（準備ができるまでは何もせずに終わる）。残っている作業は `docs/app-store-readiness.md`
-
-## capsulet の足し方
-
-1. `Sources/Capsulets/<名前>/` に画面を作る
-2. `Sources/App/Capsulet.swift` の `CapsuletRegistry.all` に追加する（タブ名・SF Symbolsのアイコン・画面）。`CapsuletsLite` にも入れるなら、`CAPSULETS_LITE` の側の一覧と、`project.yml` の `CapsuletsLite` のソースにも足す
-3. 保存するデータがあれば `CapsuletStorage(prefix: "<名前>")` を使う（`@AppStorage` を使うときもキーに `<名前>.` を付ける）
-4. ウィジェットを作るなら、すべての capsulet で1つのウィジェット拡張機能にまとめる（App IDを増やさないため）。ごはんくじのウィジェットを入れていたときの構成は git の履歴にある
-
-## 外からのデータ読み込み
-
-`capsulets://import/<capsulet id>?data=<base64url の JSON>` を開くと、確認ダイアログのあとでその capsulet にデータを読み込む（`Capsulet` の `importer` で受け付ける）。
-
-- 旧アプリ「ごはんくじ」（nasa9084/fortune-meal）のメニューの「Capsulets へ移行」がこれを使う
+App Group はない（共有する拡張機能がないため）。
 
 ## インストール
 
-1. リポジトリは**public**のままにする（SideStoreが認証なしでリリースからダウンロードするため）
-2. SideStoreの Sources → ＋ で次のURLを追加し、「Capsulets」をインストール
-   `https://github.com/nasa9084/capsulets/releases/download/source/source.json`
-3. 初回のダイアログでは「Keep App Extensions (Register App ID for Each Extension)」を選ぶ
-4. キーボードを使うには、設定 → 一般 → キーボード → キーボード → 新しいキーボードを追加 で「Capsulets」を選ぶ
+TestFlight で配る（App Store に出す準備中。残りは `docs/app-store-readiness.md`）。
 
-## 更新
+1. TestFlight アプリから Wherebook を入れる
+2. 位置情報の許可は「常に」を選ぶと、アプリを閉じている間も記録できる（「使用中のみ」でも開いている間は記録できる）
 
-- mainにpushするとビルド番号が上がる。SideStoreの「My Apps」を下に引っぱって更新するとアップデートが表示される（タップで更新）
+Capsulets（SideStore）の「足あと」から移るときは、Capsulets の足あと → 設定 → バックアップ で書き出し、Wherebook の同じ欄で読み込む。
 
-## 注意
+## 構成
 
-- 無料Apple IDでは同時に有効なアプリが3つまで（SideStore自身を含む）。App IDは本体とキーボードで2つ使う
+- `project.yml` — XcodeGen の定義（Actions 上で `Wherebook.xcodeproj` を生成する。プロジェクトファイルはコミットしない）
+- `Apps/LocationLogApp/` — アプリの `@main`、`Info.plist`（位置情報の説明・裏での実行）、プライバシーマニフェスト、日本語の名前（`ja.lproj`）
+- `Sources/Capsulets/LocationLog/` — 画面・記録・保存・検索・バックアップ。フォルダ名は分ける前（Capsulets）のまま
+- `Shared/AppGroup.swift` — 保存先（このアプリは `NO_APP_GROUP` でビルドするので、アプリの中の UserDefaults を使う）
+- `Tests/` — テスト（`docs/testing.md`）
+
+## CI
+
+- `.github/workflows/build.yml` — PR と main への push で、署名なしの Release ビルドと、アプリの Info.plist の確認。何も配布しない
+- `.github/workflows/test.yml` — PR と push では `unit app-launch`、毎晩と手動の `all`（`docs/testing.md`）
+- `.github/workflows/testflight.yml` — 手動でだけ動く。main から署名して TestFlight へ送る（Environment `testflight` の秘密の値を使う）。ビルド番号は実行番号＋100
+
+## 履歴
+
+このリポジトリは [nasa9084/capsulets](https://github.com/nasa9084/capsulets) の `aad80714bd8cc67e672a45653e5f517cd4df32e7` から、足あとに関わるファイルの履歴ごと `git filter-repo` で分けたもの。
+分ける前のコミットのメッセージにある PR の番号は `nasa9084/capsulets#<番号>` に書き換えてある（capsulets の PR を指す）。
