@@ -66,7 +66,7 @@ final class LocationBackupTests: LocationStoreTestCase {
     func testMergeKeepsExistingRecordsAndAddsOnlyNewOnes() throws {
         _ = try store.merge(LocationBackup(exportedAt: time(0), points: [samplePoints()[0]]))
         let added = try store.merge(backup())
-        XCTAssertEqual(added.points, 1)
+        XCTAssertEqual(added, 1)
         XCTAssertEqual(store.pointCount, 2)
     }
 
