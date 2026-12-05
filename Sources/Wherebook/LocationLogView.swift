@@ -37,7 +37,6 @@ struct LocationLogView: View {
                     }
                 }
             }
-            .navigationTitle("足あと")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

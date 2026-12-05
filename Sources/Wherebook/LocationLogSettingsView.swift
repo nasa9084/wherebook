@@ -106,7 +106,6 @@ struct LocationLogSettingsView: View {
                     Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときだけです。")
                 }
             }
-            .navigationTitle("足あとの設定")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
