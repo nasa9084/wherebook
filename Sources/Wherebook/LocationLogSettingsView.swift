@@ -81,6 +81,9 @@ struct LocationLogSettingsView: View {
                             value: LocationQueries.dateText(Date(timeIntervalSince1970: lastBackup))
                         )
                     }
+                    NavigationLink("Google Drive へ自動でバックアップ") {
+                        CloudBackupSettingsView()
+                    }
                     if let backupMessage {
                         Text(backupMessage)
                             .font(.footnote)
