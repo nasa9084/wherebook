@@ -15,7 +15,8 @@ final class LocationLogAppUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.navigationBars["足あと"].waitForExistence(timeout: 30), "足あとの画面が出ない")
+        // The first screen has no title; wait for the "by time" / "by map" switch instead
+        XCTAssertTrue(app.buttons["時間から"].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
         assertNoPermissionDialog("起動したとき")
         // The settings screen has "do not record" selected (its explanation appears). Opening it does not ask for permission
         app.buttons["設定"].firstMatch.tap()
