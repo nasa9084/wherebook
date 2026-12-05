@@ -118,9 +118,14 @@ final class CloudBackupSettings: ObservableObject {
     @Published var lastSuccess: Date? { didSet { storage.setDate(lastSuccess, "lastSuccess") } }
     @Published var lastError: String? { didSet { storage.set(lastError, "lastError") } }
 
-    /// The folder name actually used: blanks and slashes are not allowed, so fall back to the default
+    /// The folder path actually used, cleaned up (see cleanFolderPath)
     var effectiveFolderName: String {
-        Self.cleanFolderName(folderName)
+        Self.cleanFolderPath(folderName)
+    }
+
+    /// The folders to go down through from My Drive, e.g. ["backups", "wherebook"]
+    var folderComponents: [String] {
+        Self.folderComponents(folderName)
     }
 
     init(storage: SettingsStorage = SettingsStorage(prefix: "cloudBackup")) {
@@ -145,11 +150,21 @@ final class CloudBackupSettings: ObservableObject {
         isEnabled && schedule.isDue(lastSuccess: lastSuccess, now: now)
     }
 
-    nonisolated static func cleanFolderName(_ name: String) -> String {
-        let trimmed = name
-            .replacingOccurrences(of: "/", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? defaultFolderName : String(trimmed.prefix(100))
+    /// The deepest folder path allowed
+    nonisolated static let maxFolderDepth = 5
+
+    /// Split a path like "backups/wherebook" into folder names. Blank parts are dropped, each name is trimmed
+    /// and cut to 100 characters, and at most maxFolderDepth levels are kept. Empty means the default folder
+    nonisolated static func folderComponents(_ path: String) -> [String] {
+        let parts = path
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)) }
+            .filter { !$0.isEmpty }
+        return parts.isEmpty ? [defaultFolderName] : Array(parts.prefix(maxFolderDepth))
+    }
+
+    nonisolated static func cleanFolderPath(_ path: String) -> String {
+        folderComponents(path).joined(separator: "/")
     }
 
     private func saveSchedule() {
@@ -183,9 +198,9 @@ struct CloudBackupSettingsView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             } header: {
-                Text("フォルダ名")
+                Text("フォルダ")
             } footer: {
-                Text("マイドライブの直下に、この名前のフォルダを作ります。名前を変えると、次からは新しいフォルダに送ります（前のフォルダはそのまま残ります）。Wherebook が作ったフォルダしか使えないので、同じ名前のフォルダを自分で作ってあっても、別に作られます。")
+                Text("マイドライブからの場所を「backups/wherebook」のように「/」で区切って書くと、その順にフォルダを作ってその中に送ります（\(CloudBackupSettings.maxFolderDepth)階層まで）。変えると、次からは新しい場所に送ります（前のフォルダはそのまま残ります）。Wherebook が作ったフォルダしか使えないので、同じ名前のフォルダを自分で作ってあっても、別に作られます。")
             }
 
             Section {

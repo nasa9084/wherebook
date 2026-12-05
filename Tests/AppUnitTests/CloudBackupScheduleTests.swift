@@ -131,9 +131,14 @@ final class CloudBackupSettingsTests: XCTestCase {
         XCTAssertEqual(loaded.schedule, CloudBackupSchedule())
     }
 
-    func testCleanFolderName() {
-        XCTAssertEqual(CloudBackupSettings.cleanFolderName("  My/Backups  "), "MyBackups")
-        XCTAssertEqual(CloudBackupSettings.cleanFolderName("   "), "Wherebook")
-        XCTAssertEqual(CloudBackupSettings.cleanFolderName(String(repeating: "a", count: 300)).count, 100)
+    func testFolderPath() {
+        XCTAssertEqual(CloudBackupSettings.folderComponents("backups/wherebook"), ["backups", "wherebook"])
+        XCTAssertEqual(CloudBackupSettings.folderComponents(" /backups // where book / "), ["backups", "where book"])
+        XCTAssertEqual(CloudBackupSettings.folderComponents("  My Backups  "), ["My Backups"])
+        XCTAssertEqual(CloudBackupSettings.folderComponents("   "), ["Wherebook"])
+        XCTAssertEqual(CloudBackupSettings.folderComponents("/ / /"), ["Wherebook"])
+        XCTAssertEqual(CloudBackupSettings.folderComponents("a/b/c/d/e/f/g"), ["a", "b", "c", "d", "e"])
+        XCTAssertEqual(CloudBackupSettings.folderComponents(String(repeating: "a", count: 300)).first?.count, 100)
+        XCTAssertEqual(CloudBackupSettings.cleanFolderPath(" /backups // wherebook/ "), "backups/wherebook")
     }
 }
