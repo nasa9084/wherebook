@@ -31,18 +31,16 @@ final class LocationPoint {
     }
 }
 
-/// A stay detected by iOS (from arriving at a place until leaving it)
+/// A stay record written by earlier versions. Stays are no longer recorded, shown or exported.
+/// The type is kept in the schema only so the rows left by earlier versions can be deleted (see purgeLegacyVisits).
+/// Dropping it from the schema is not done here because it cannot be verified without a real device
 @Model
 final class StayVisit {
     var arrival: Date
-    /// nil while the stay is ongoing
     var departure: Date?
     var latitude: Double
     var longitude: Double
     var accuracy: Double
-    /// The place name that earlier versions attached from the address. No longer written or shown.
-    /// Changing the saved format (schema) would add another step to moving the store, so only the field is kept.
-    /// Values attached by earlier versions are left as they are, not deleted
     var placeName: String?
 
     init(arrival: Date, departure: Date?, latitude: Double, longitude: Double, accuracy: Double) {
@@ -51,14 +49,6 @@ final class StayVisit {
         self.latitude = latitude
         self.longitude = longitude
         self.accuracy = accuracy
-    }
-
-    var coordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-    }
-
-    var location: CLLocation {
-        CLLocation(latitude: latitude, longitude: longitude)
     }
 }
 
@@ -103,17 +93,18 @@ final class LocationStore {
         #endif
         container = opened.container
         migrationStatus = opened.status
-        closeStaleVisits()
+        // Stays are no longer recorded: delete the ones earlier versions left on this device
+        _ = try? Self.purgeLegacyVisits(in: context)
     }
 
-    /// A stay left "ongoing" by an earlier version is treated as ended when the next stay arrives
-    private func closeStaleVisits() {
-        let descriptor = FetchDescriptor<StayVisit>(sortBy: [SortDescriptor(\.arrival)])
-        let visits = (try? context.fetch(descriptor)) ?? []
-        for (visit, next) in zip(visits, visits.dropFirst()) where visit.departure == nil {
-            visit.departure = next.arrival
-        }
-        try? context.save()
+    /// Delete every stay record (one-time cleanup, harmless to run again). Returns the number deleted
+    @discardableResult
+    static func purgeLegacyVisits(in context: ModelContext) throws -> Int {
+        let count = try context.fetchCount(FetchDescriptor<StayVisit>())
+        guard count > 0 else { return 0 }
+        try context.delete(model: StayVisit.self)
+        try context.save()
+        return count
     }
 
     // MARK: - Recording
@@ -138,34 +129,6 @@ final class LocationStore {
         try? context.save()
     }
 
-    /// A stay is delivered twice, on arrival and on departure. The second updates the record from the first
-    func add(_ visit: CLVisit) {
-        let arrival = visit.arrivalDate == .distantPast ? Date() : visit.arrivalDate
-        let departure: Date? = visit.departureDate == .distantFuture ? nil : visit.departureDate
-        // The "departed" notification arrives with the same arrival time as the "arrived" one. Allowing for save drift, treat it as the same stay if within 1 minute
-        let (from, to) = (arrival.addingTimeInterval(-60), arrival.addingTimeInterval(60))
-        var descriptor = FetchDescriptor<StayVisit>(predicate: #Predicate<StayVisit> { $0.arrival >= from && $0.arrival <= to })
-        descriptor.fetchLimit = 1
-        if let existing = try? context.fetch(descriptor).first {
-            existing.departure = departure
-        } else {
-            // A previous stay still left "ongoing" when a new place is reached is treated as ended at the time of arrival here
-            // (the "departed" notification may never arrive, for example because the app was not woken)
-            let open = FetchDescriptor<StayVisit>(predicate: #Predicate<StayVisit> { $0.departure == nil && $0.arrival < arrival })
-            for visit in (try? context.fetch(open)) ?? [] {
-                visit.departure = arrival
-            }
-            context.insert(StayVisit(
-                arrival: arrival,
-                departure: departure,
-                latitude: visit.coordinate.latitude,
-                longitude: visit.coordinate.longitude,
-                accuracy: visit.horizontalAccuracy
-            ))
-        }
-        try? context.save()
-    }
-
     // MARK: - Search
 
     func points(from start: Date, to end: Date) -> [LocationPoint] {
@@ -176,16 +139,6 @@ final class LocationStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
-    /// Stays that overlap the period even a little
-    func visits(from start: Date, to end: Date) -> [StayVisit] {
-        let descriptor = FetchDescriptor<StayVisit>(
-            predicate: #Predicate<StayVisit> { $0.arrival <= end },
-            sortBy: [SortDescriptor(\.arrival)]
-        )
-        let visits = (try? context.fetch(descriptor)) ?? []
-        return visits.filter { ($0.departure ?? .distantFuture) >= start }
-    }
-
     func points(in box: BoundingBox) -> [LocationPoint] {
         let (minLat, maxLat, minLon, maxLon) = (box.minLatitude, box.maxLatitude, box.minLongitude, box.maxLongitude)
         let descriptor = FetchDescriptor<LocationPoint>(
@@ -193,17 +146,6 @@ final class LocationStore {
                 $0.latitude >= minLat && $0.latitude <= maxLat && $0.longitude >= minLon && $0.longitude <= maxLon
             },
             sortBy: [SortDescriptor(\.timestamp)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
-    }
-
-    func visits(in box: BoundingBox) -> [StayVisit] {
-        let (minLat, maxLat, minLon, maxLon) = (box.minLatitude, box.maxLatitude, box.minLongitude, box.maxLongitude)
-        let descriptor = FetchDescriptor<StayVisit>(
-            predicate: #Predicate<StayVisit> {
-                $0.latitude >= minLat && $0.latitude <= maxLat && $0.longitude >= minLon && $0.longitude <= maxLon
-            },
-            sortBy: [SortDescriptor(\.arrival)]
         )
         return (try? context.fetch(descriptor)) ?? []
     }
@@ -221,7 +163,8 @@ final class LocationStore {
         (try? context.fetchCount(FetchDescriptor<LocationPoint>())) ?? 0
     }
 
-    var visitCount: Int {
+    /// Stay records still on the device (0 after the cleanup at launch; for tests)
+    var legacyVisitCount: Int {
         (try? context.fetchCount(FetchDescriptor<StayVisit>())) ?? 0
     }
 
@@ -239,7 +182,6 @@ final class LocationStore {
 
     func delete(before date: Date) {
         try? context.delete(model: LocationPoint.self, where: #Predicate<LocationPoint> { $0.timestamp < date })
-        try? context.delete(model: StayVisit.self, where: #Predicate<StayVisit> { $0.arrival < date })
         try? context.save()
     }
 }

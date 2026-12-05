@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import zlib
 
-/// Write Ashiato's records out to, and read them from, a single file (JSON compressed with gzip).
+/// Write Ashiato's location points out to, and read them from, a single file (JSON compressed with gzip).
 /// The destination is chosen in iOS "Files", so it can go anywhere that appears in Files, such as Google Drive or iCloud Drive
 struct LocationBackup: Codable {
     struct Point: Codable {
@@ -17,20 +17,10 @@ struct LocationBackup: Codable {
         var bg: Bool
     }
 
-    struct Visit: Codable {
-        var arrival: Double
-        var departure: Double?
-        var lat: Double
-        var lon: Double
-        var acc: Double
-        /// The name of the place that earlier versions attached. Kept so previously exported files can be read, but no longer exported or imported
-        var name: String?
-    }
-
     var version = 1
     var exportedAt: Double
     var points: [Point]
-    var visits: [Visit]
+    // Files written by earlier versions also have a "visits" array. It is not declared here, so decoding ignores it
 
     enum BackupError: LocalizedError {
         case notBackup
@@ -62,12 +52,7 @@ struct LocationBackup: Codable {
 
         var result = self
         result.points = points.filter { isTime($0.t) && isPlace($0.lat, $0.lon) && isAccuracy($0.acc) }
-        result.visits = visits.filter { visit in
-            guard isTime(visit.arrival), isPlace(visit.lat, visit.lon), isAccuracy(visit.acc) else { return false }
-            guard let departure = visit.departure else { return true }
-            return isTime(departure) && departure >= visit.arrival
-        }
-        return (result, points.count - result.points.count + visits.count - result.visits.count)
+        return (result, points.count - result.points.count)
     }
 
     // MARK: - File format
@@ -85,14 +70,13 @@ struct LocationBackup: Codable {
         self = backup
     }
 
-    init(exportedAt: Date, points: [Point], visits: [Visit]) {
+    init(exportedAt: Date, points: [Point]) {
         self.exportedAt = exportedAt.timeIntervalSince1970
         self.points = points
-        self.visits = visits
     }
 
     /// Make it ordinary gzip so other tools (such as gunzip) can open it too
-    private static func gzip(_ data: Data) throws -> Data {
+    static func gzip(_ data: Data) throws -> Data {
         let deflated = try (data as NSData).compressed(using: .zlib) as Data
         var result = Data([0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0x03])
         result.append(deflated)
@@ -157,9 +141,9 @@ extension LocationStore {
         try LocationBackup.make(from: modelContext)
     }
 
-    /// Add the contents of a backup to the current records. Points and stays that already exist (with the same time) are not added.
+    /// Add the contents of a backup to the current records. Points that already exist (with the same time) are not added.
     /// Returns the number added
-    func merge(_ backup: LocationBackup) throws -> (points: Int, visits: Int) {
+    func merge(_ backup: LocationBackup) throws -> Int {
         let added = try LocationBackup.insertMissing(backup, into: modelContext)
         try modelContext.save()
         return added
@@ -172,7 +156,6 @@ extension LocationBackup {
     @MainActor
     static func make(from context: ModelContext) throws -> LocationBackup {
         let points = try context.fetch(FetchDescriptor<LocationPoint>(sortBy: [SortDescriptor(\.timestamp)]))
-        let visits = try context.fetch(FetchDescriptor<StayVisit>(sortBy: [SortDescriptor(\.arrival)]))
         return LocationBackup(
             exportedAt: Date(),
             points: points.map {
@@ -180,20 +163,13 @@ extension LocationBackup {
                     t: $0.timestamp.timeIntervalSince1970, lat: $0.latitude, lon: $0.longitude,
                     acc: $0.accuracy, bg: $0.recordedInBackground
                 )
-            },
-            // The place name is no longer used, so it is not exported (name is kept to read previously exported files)
-            visits: visits.map {
-                LocationBackup.Visit(
-                    arrival: $0.arrival.timeIntervalSince1970, departure: $0.departure?.timeIntervalSince1970,
-                    lat: $0.latitude, lon: $0.longitude, acc: $0.accuracy, name: nil
-                )
             }
         )
     }
 
-    /// Add only the points and stays not in the store (those with the same time are considered present). Does not save. Returns the number added
+    /// Add only the points not in the store (those with the same time are considered present). Does not save. Returns the number added
     @MainActor
-    static func insertMissing(_ backup: LocationBackup, into context: ModelContext) throws -> (points: Int, visits: Int) {
+    static func insertMissing(_ backup: LocationBackup, into context: ModelContext) throws -> Int {
         let existingPoints = try context.fetch(FetchDescriptor<LocationPoint>())
         var pointKeys = Set(existingPoints.map { timeKey($0.timestamp.timeIntervalSince1970) })
         var addedPoints = 0
@@ -204,20 +180,7 @@ extension LocationBackup {
             ))
             addedPoints += 1
         }
-
-        let existingVisits = try context.fetch(FetchDescriptor<StayVisit>())
-        var visitKeys = Set(existingVisits.map { timeKey($0.arrival.timeIntervalSince1970) })
-        var addedVisits = 0
-        // The place name (name) in a previously exported file is not used, so it is not imported
-        for visit in backup.visits where visitKeys.insert(timeKey(visit.arrival)).inserted {
-            context.insert(StayVisit(
-                arrival: Date(timeIntervalSince1970: visit.arrival),
-                departure: visit.departure.map { Date(timeIntervalSince1970: $0) },
-                latitude: visit.lat, longitude: visit.lon, accuracy: visit.acc
-            ))
-            addedVisits += 1
-        }
-        return (addedPoints, addedVisits)
+        return addedPoints
     }
 
     /// Compare times rounded to milliseconds (saving and exporting can differ very slightly)

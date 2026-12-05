@@ -10,23 +10,14 @@ final class LocationBackupTests: LocationStoreTestCase {
         ]
     }
 
-    private func sampleVisits() -> [LocationBackup.Visit] {
-        [
-            .init(arrival: time(20).timeIntervalSince1970, departure: time(80).timeIntervalSince1970,
-                  lat: 43.08, lon: 141.37, acc: 30),
-            .init(arrival: time(100).timeIntervalSince1970, departure: nil, lat: 43.09, lon: 141.38, acc: 40),
-        ]
-    }
-
     private func backup() -> LocationBackup {
-        LocationBackup(exportedAt: time(200), points: samplePoints(), visits: sampleVisits())
+        LocationBackup(exportedAt: time(200), points: samplePoints())
     }
 
     /// A form that is easy to compare (times rounded to milliseconds)
     private func summary(_ backup: LocationBackup) -> [String] {
-        func ms(_ seconds: Double?) -> String { seconds.map { String(Int64(($0 * 1000).rounded())) } ?? "-" }
+        func ms(_ seconds: Double) -> String { String(Int64((seconds * 1000).rounded())) }
         return backup.points.map { "P \(ms($0.t)) \($0.lat) \($0.lon) \($0.acc) \($0.bg)" }
-            + backup.visits.map { "V \(ms($0.arrival)) \(ms($0.departure)) \($0.lat) \($0.lon) \($0.acc)" }
     }
 
     func testFileIsGzipAndRoundTrips() throws {
@@ -59,35 +50,31 @@ final class LocationBackupTests: LocationStoreTestCase {
         let read = try LocationBackup(fileData: exported).sanitized()
         XCTAssertEqual(read.dropped, 0)
         let added = try store.merge(read.backup)
-        XCTAssertEqual(added.points, 2)
-        XCTAssertEqual(added.visits, 2)
+        XCTAssertEqual(added, 2)
         XCTAssertEqual(summary(try store.makeBackup()), summary(backup()))
     }
 
     func testImportingTwiceAddsNothing() throws {
         let data = try backup().fileData()
         let first = try store.merge(try LocationBackup(fileData: data).sanitized().backup)
-        XCTAssertEqual(first.points, 2)
-        XCTAssertEqual(first.visits, 2)
+        XCTAssertEqual(first, 2)
         let second = try store.merge(try LocationBackup(fileData: data).sanitized().backup)
-        XCTAssertEqual(second.points, 0)
-        XCTAssertEqual(second.visits, 0)
+        XCTAssertEqual(second, 0)
         XCTAssertEqual(store.pointCount, 2)
-        XCTAssertEqual(store.visitCount, 2)
     }
 
     func testMergeKeepsExistingRecordsAndAddsOnlyNewOnes() throws {
-        _ = try store.merge(LocationBackup(exportedAt: time(0), points: [samplePoints()[0]], visits: []))
+        _ = try store.merge(LocationBackup(exportedAt: time(0), points: [samplePoints()[0]]))
         let added = try store.merge(backup())
-        XCTAssertEqual(added.points, 1)
+        XCTAssertEqual(added, 1)
         XCTAssertEqual(store.pointCount, 2)
     }
 
     /// Even if the same time appears twice in a backup, only one is added
     func testDuplicatesInsideBackupAreAddedOnce() throws {
         let points = samplePoints() + samplePoints()
-        let added = try store.merge(LocationBackup(exportedAt: time(0), points: points, visits: []))
-        XCTAssertEqual(added.points, 2)
+        let added = try store.merge(LocationBackup(exportedAt: time(0), points: points))
+        XCTAssertEqual(added, 2)
     }
 
     // MARK: - Unreadable files
@@ -147,23 +134,12 @@ final class LocationBackupTests: LocationStoreTestCase {
         ] {
             points.append(broken)
         }
-        let goodVisit = sampleVisits()[0]
-        let visits = [
-            goodVisit,
-            sampleVisits()[1],
-            LocationBackup.Visit(arrival: goodVisit.arrival, departure: 1e300, lat: 43, lon: 141, acc: 5),
-            LocationBackup.Visit(arrival: goodVisit.arrival, departure: goodVisit.arrival - 60, lat: 43, lon: 141, acc: 5),
-            LocationBackup.Visit(arrival: .infinity, departure: nil, lat: 43, lon: 141, acc: 5),
-            LocationBackup.Visit(arrival: goodVisit.arrival, departure: nil, lat: -.infinity, lon: 141, acc: 5),
-        ]
-        let (clean, dropped) = LocationBackup(exportedAt: time(0), points: points, visits: visits).sanitized()
+        let (clean, dropped) = LocationBackup(exportedAt: time(0), points: points).sanitized()
         XCTAssertEqual(clean.points.count, 1)
-        XCTAssertEqual(clean.visits.count, 2)
-        XCTAssertEqual(dropped, 9 + 4)
+        XCTAssertEqual(dropped, 9)
         // What remains does not crash even when saved as is
         _ = try store.merge(clean)
         XCTAssertEqual(store.pointCount, 1)
-        XCTAssertEqual(store.visitCount, 2)
     }
 
     /// A tampered file (NaN cannot be written in JSON, but a very large number can)
@@ -172,17 +148,52 @@ final class LocationBackupTests: LocationStoreTestCase {
         {"version":1,"exportedAt":1768003200,
          "points":[{"t":1768003200,"lat":43,"lon":141,"acc":5,"bg":false},
                    {"t":1e300,"lat":43,"lon":141,"acc":5,"bg":false},
-                   {"t":1768003300,"lat":1e300,"lon":141,"acc":5,"bg":false}],
-         "visits":[{"arrival":1768003200,"departure":1e300,"lat":43,"lon":141,"acc":5},
-                   {"arrival":1768003300,"lat":43,"lon":141,"acc":7}]}
+                   {"t":1768003300,"lat":1e300,"lon":141,"acc":5,"bg":false}]}
         """
         let (clean, dropped) = try LocationBackup(fileData: Data(json.utf8)).sanitized()
-        XCTAssertEqual(dropped, 3)
+        XCTAssertEqual(dropped, 2)
         XCTAssertEqual(clean.points.count, 1)
-        XCTAssertEqual(clean.visits.map(\.acc), [7])
         let added = try store.merge(clean)
-        XCTAssertEqual(added.points, 1)
-        XCTAssertEqual(added.visits, 1)
+        XCTAssertEqual(added, 1)
+    }
+
+    // MARK: - Backups written by earlier versions (with stays)
+
+    private let oldBackupJSON = """
+    {"version":1,"exportedAt":1768003200,
+     "points":[{"t":1768003200,"lat":43.06,"lon":141.35,"acc":5,"bg":false},
+               {"t":1768003800,"lat":43.07,"lon":141.36,"acc":12.5,"bg":true}],
+     "visits":[{"arrival":1768004000,"departure":1768007600,"lat":43.08,"lon":141.37,"acc":30,"name":"家"},
+               {"arrival":1768008000,"lat":43.09,"lon":141.38,"acc":40},
+               {"arrival":1e300,"departure":-5,"lat":999,"lon":141,"acc":40}]}
+    """
+
+    /// A backup that has stays imports its points and ignores the stays (no error, nothing stored for them)
+    func testOldBackupWithVisitsImportsPointsAndIgnoresVisits() throws {
+        let (clean, dropped) = try LocationBackup(fileData: Data(oldBackupJSON.utf8)).sanitized()
+        XCTAssertEqual(dropped, 0, "停留の部分は数えない")
+        XCTAssertEqual(clean.points.count, 2)
+        XCTAssertEqual(try store.merge(clean), 2)
+        XCTAssertEqual(store.pointCount, 2)
+        XCTAssertEqual(store.legacyVisitCount, 0)
+    }
+
+    /// The same, as a gzip file
+    func testOldGzipBackupWithVisitsIsImported() throws {
+        let data = try LocationBackup.gzip(Data(oldBackupJSON.utf8))
+        let (clean, _) = try LocationBackup(fileData: data).sanitized()
+        XCTAssertEqual(try store.merge(clean), 2)
+        XCTAssertEqual(store.legacyVisitCount, 0)
+    }
+
+    /// A new export has no stays in it
+    func testExportHasNoVisits() throws {
+        _ = try store.merge(backup())
+        addLegacyVisit(from: 10, to: 20)
+        try store.modelContext.save()
+        let json = String(decoding: try JSONEncoder().encode(try store.makeBackup()), as: UTF8.self)
+        XCTAssertFalse(json.contains("visits"), json)
+        XCTAssertFalse(json.contains("arrival"), json)
     }
 
     func testSanitizeKeepsGoodBackupUnchanged() {

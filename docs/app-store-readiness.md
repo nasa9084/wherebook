@@ -7,7 +7,7 @@ Wherebook を App Store（途中で TestFlight）に出すための残りの作�
 
 | ターゲット | 中身 | 許可・拡張機能 |
 | --- | --- | --- |
-| `LocationLogApp` | Wherebook: 足あとのアプリ | 位置情報（常に）・裏での位置の記録。App Group・拡張機能なし |
+| `LocationLogApp` | Wherebook: 足あとのアプリ | 位置情報（常に）・裏での位置の記録（大きな位置の変化での起動。滞在の監視はしない）。App Group・拡張機能なし |
 
 - Bundle ID は `tech.web-apps.wherebook`（`project.yml` の先頭の `LOCATIONLOG_APP_BUNDLE_ID`）。App Group はない
 - ホーム画面の名前は、日本語を含むすべての言語で Wherebook（`INFOPLIST_KEY_CFBundleDisplayName`。言語別の `InfoPlist.strings` は置かない）。アプリの中の画面の題は別に決める。App Store に出す名前（30 文字まで）は App Store Connect で別に決められる
@@ -84,7 +84,7 @@ API でできること・手でやること（Apple の説明で確かめたこ�
   - ファイルの日時・起動からの時間・空き容量は使っていない（ファイルの大きさ `fileSizeKey` は対象外）
   - 未確認: 理由コードの文面と API の一覧は、Apple のページを直接開けず、Apple のページを写した一覧（[gist](https://gist.github.com/mironal/9169633fb09c06c2f8f781ebe01644b7)、2024-02）と [Microsoft の説明](https://learn.microsoft.com/dotnet/maui/ios/privacy-manifest)で確かめた。送信時に足りないと Apple からメールが来るので、そこで分かる
 - 「App のプライバシー」の回答（**本人**）: 「収集」は端末の外に送ってアクセスできる状態にすることで、端末の中だけで扱うデータは「収集」に当たらない（[App privacy details](https://developer.apple.com/support/app-privacy-on-the-app-store)）。通信するコードがなく、データは端末の中だけなので「データの収集なし」で答えられる見込み
-  - 足あとの位置の記録は端末の中だけ。バックアップの書き出しは、本人が「ファイル」で選んだ場所に保存するだけ
+  - 記録するのは位置の点だけ（滞在は記録しない。以前の版の滞在の記録は起動時に消す）。足あとの位置の記録は端末の中だけ。バックアップの書き出しは、本人が「ファイル」で選んだ場所に保存するだけ
 
 ## 足あとのアプリ
 

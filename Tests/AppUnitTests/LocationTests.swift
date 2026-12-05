@@ -34,8 +34,9 @@ class LocationStoreTestCase: XCTestCase {
         ))
     }
 
+    /// A stay record as written by earlier versions (only used to check that it is deleted)
     @discardableResult
-    func addVisit(from arrival: Double, to departure: Double?, north meters: Double = 0) -> StayVisit {
+    func addLegacyVisit(from arrival: Double, to departure: Double?, north meters: Double = 0) -> StayVisit {
         let place = coordinate(north: meters)
         let visit = StayVisit(
             arrival: time(arrival), departure: departure.map(time),
@@ -46,99 +47,78 @@ class LocationStoreTestCase: XCTestCase {
     }
 }
 
-/// The stay and movement rows when looked up by period.
-/// The processing that merges consecutive stays at the same place is planned to change to compare by distance, not place name, so it is not checked yet
+/// The movement rows when looked up by period (built from points only)
 final class TimelineQueryTests: LocationStoreTestCase {
     private func timeline() -> TimelineResult {
         try? store.modelContext.save()
         return LocationQueries.timeline(from: time(-60), to: time(300))
     }
 
-    func testStayMoveStay() {
-        addVisit(from: 0, to: 60)
-        for (index, minute) in [70.0, 80, 90, 100].enumerated() {
-            addPoint(at: minute, north: Double(index) * 500)
-        }
-        addVisit(from: 110, to: 180, north: 1500)
-        let rows = timeline().rows
-        XCTAssertEqual(rows.map(\.kind), [.stay, .move, .stay])
-        XCTAssertEqual(rows[0].start, time(0))
-        XCTAssertEqual(rows[0].end, time(60))
-        XCTAssertEqual(rows[0].detail, "1時間")
-        XCTAssertEqual(rows[1].start, time(70))
-        XCTAssertEqual(rows[1].end, time(100))
-        XCTAssertTrue(rows[1].detail.contains("1.5 km"), rows[1].detail)
-        XCTAssertNil(rows[1].coordinate)
-        XCTAssertNotNil(rows[2].coordinate)
-        XCTAssertEqual(rows[2].start, time(110))
-    }
-
-    /// A stay iOS rarely delivers whose departure is before its arrival is skipped
-    func testVisitDepartingBeforeArrivalIsSkipped() {
-        addVisit(from: 0, to: 60)
-        addVisit(from: 120, to: 90, north: 5000)
-        let rows = timeline().rows
-        XCTAssertEqual(rows.count, 1)
-        XCTAssertEqual(rows.first?.start, time(0))
-    }
-
-    /// A stay left "ongoing" by an earlier version is treated as ended when the next stay arrives
-    func testOpenVisitEndsAtNextArrival() {
-        addVisit(from: 0, to: nil)
-        addVisit(from: 90, to: 120, north: 2000)
-        let rows = timeline().rows
-        XCTAssertEqual(rows.first?.end, time(90))
-        XCTAssertEqual(rows.first?.detail, "1時間30分")
-    }
-
-    func testLastOpenVisitIsStillStaying() {
-        addVisit(from: 0, to: nil)
-        let rows = timeline().rows
-        XCTAssertEqual(rows.count, 1)
-        XCTAssertNil(rows[0].end)
-        XCTAssertEqual(rows[0].detail, "滞在中")
-    }
-
-    /// Things that barely moved (under 100 m) are error jitter, so they are not shown as movement
-    func testJitterIsNotAMove() {
-        addVisit(from: 0, to: 60)
-        addPoint(at: 70, north: 0)
-        addPoint(at: 80, north: 30)
-        addPoint(at: 90, north: 60)
-        addVisit(from: 120, to: 160, north: 3000)
-        XCTAssertEqual(timeline().rows.map(\.kind), [.stay, .stay])
-    }
-
     func testOnlyPointsGivesOneMove() {
         addPoint(at: 10, north: 0)
         addPoint(at: 20, north: 1000)
         let result = timeline()
-        XCTAssertEqual(result.rows.map(\.kind), [.move])
+        XCTAssertEqual(result.rows.count, 1)
+        XCTAssertEqual(result.rows.first?.title, "移動")
         XCTAssertEqual(result.pointCount, 2)
         XCTAssertEqual(result.samples.count, 2)
     }
 
-    func testVisitsOutsidePeriodAreIgnored() {
-        addVisit(from: -300, to: -200, north: 5000)
-        addVisit(from: 0, to: 60)
+    /// Records 30 minutes or more apart are different movements
+    func testLongGapSplitsMoves() {
+        for (index, minute) in [10.0, 20, 30].enumerated() {
+            addPoint(at: minute, north: Double(index) * 500)
+        }
+        for (index, minute) in [100.0, 110, 120].enumerated() {
+            addPoint(at: minute, north: 5000 + Double(index) * 500)
+        }
         let rows = timeline().rows
-        XCTAssertEqual(rows.count, 1)
-        XCTAssertEqual(rows.first?.start, time(0))
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].start, time(10))
+        XCTAssertEqual(rows[0].end, time(30))
+        XCTAssertTrue(rows[0].detail.contains("1.0 km"), rows[0].detail)
+        XCTAssertEqual(rows[1].start, time(100))
+        XCTAssertNotNil(rows[1].coordinate)
     }
 
-    func testStaysNearPlace() {
-        addVisit(from: 0, to: 60)
-        addVisit(from: 120, to: 180, north: 5000)
+    /// Things that barely moved (under 100 m) are error jitter, so they are not shown as movement
+    func testJitterIsNotAMove() {
+        addPoint(at: 70, north: 0)
+        addPoint(at: 80, north: 30)
+        addPoint(at: 90, north: 60)
+        XCTAssertTrue(timeline().rows.isEmpty)
+    }
+
+    func testPointsOutsidePeriodAreIgnored() {
+        addPoint(at: -300, north: 0)
+        addPoint(at: -290, north: 5000)
+        XCTAssertTrue(timeline().rows.isEmpty)
+        XCTAssertEqual(timeline().pointCount, 0)
+    }
+
+    /// Stay records left by earlier versions do not appear anywhere
+    func testLegacyVisitsAreIgnored() {
+        addLegacyVisit(from: 0, to: 60)
+        addPoint(at: 10, north: 0)
+        addPoint(at: 20, north: 1000)
+        XCTAssertEqual(timeline().rows.count, 1)
+        XCTAssertEqual(LocationQueries.periods(near: coordinate(north: 0), radius: 200).count, 1)
+    }
+
+    func testPeriodsNearPlaceGroupNearbyPoints() {
+        addPoint(at: 0, north: 0)
+        addPoint(at: 10, north: 20)
+        addPoint(at: 100, north: 5000)
         addPoint(at: 200, north: 10)
         addPoint(at: 210, north: 20)
         try? store.modelContext.save()
-        let stays = LocationQueries.stays(near: coordinate(north: 0), radius: 200)
-        // Newest first. Stays and groups of nearby points
-        XCTAssertEqual(stays.count, 2)
-        XCTAssertEqual(stays[0].start, time(200))
-        XCTAssertEqual(stays[0].end, time(210))
-        XCTAssertEqual(stays[1].start, time(0))
-        XCTAssertEqual(stays[1].end, time(60))
+        let periods = LocationQueries.periods(near: coordinate(north: 0), radius: 200)
+        // Newest first
+        XCTAssertEqual(periods.count, 2)
+        XCTAssertEqual(periods[0].start, time(200))
+        XCTAssertEqual(periods[0].end, time(210))
+        XCTAssertEqual(periods[1].start, time(0))
+        XCTAssertEqual(periods[1].end, time(10))
     }
 }
 
@@ -187,15 +167,9 @@ final class TimelineCoordinateTests: XCTestCase {
     }
 
     func testRowAtTime() {
-        let stay = TimelineRow(
-            kind: .stay, start: base, end: base.addingTimeInterval(600),
-            title: LocationQueries.stayTitle, detail: "", coordinate: nil
-        )
-        let open = TimelineRow(
-            kind: .stay, start: base.addingTimeInterval(1200), end: nil,
-            title: LocationQueries.stayTitle, detail: "", coordinate: nil
-        )
-        let result = TimelineResult(rows: [stay, open])
+        let first = TimelineRow(start: base, end: base.addingTimeInterval(600), title: "移動", detail: "", coordinate: nil)
+        let open = TimelineRow(start: base.addingTimeInterval(1200), end: nil, title: "移動", detail: "", coordinate: nil)
+        let result = TimelineResult(rows: [first, open])
         XCTAssertEqual(result.row(at: base.addingTimeInterval(300))?.start, base)
         XCTAssertNil(result.row(at: base.addingTimeInterval(900)))
         XCTAssertEqual(result.row(at: base.addingTimeInterval(99_999))?.start, base.addingTimeInterval(1200))
@@ -257,7 +231,7 @@ final class LocationTextTests: XCTestCase {
     }
 }
 
-/// Saving locations and stays (removing duplicates)
+/// Saving locations (removing duplicates) and deleting records
 final class LocationStoreRecordingTests: LocationStoreTestCase {
     /// Use well-separated times for each test (the store remembers the time of the last saved point)
     private static var day = 0
@@ -282,57 +256,25 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
         XCTAssertEqual(store.pointCount, 2)
     }
 
-    func testDepartureUpdatesTheSameVisit() {
-        let start = uniqueBase()
-        store.add(FakeVisit(arrival: start, departure: .distantFuture, coordinate: coordinate(north: 0)))
-        XCTAssertEqual(store.visitCount, 1)
-        // The "departed" notification arrives with the same arrival time (it may differ slightly because of save drift)
-        store.add(FakeVisit(arrival: start.addingTimeInterval(20), departure: start.addingTimeInterval(3600), coordinate: coordinate(north: 0)))
-        XCTAssertEqual(store.visitCount, 1)
-        let visits = store.visits(from: start.addingTimeInterval(-60), to: start.addingTimeInterval(7200))
-        XCTAssertEqual(visits.first?.departure, start.addingTimeInterval(3600))
-    }
-
-    func testNewVisitClosesOpenPreviousVisit() {
-        let start = uniqueBase()
-        store.add(FakeVisit(arrival: start, departure: .distantFuture, coordinate: coordinate(north: 0)))
-        store.add(FakeVisit(arrival: start.addingTimeInterval(7200), departure: .distantFuture, coordinate: coordinate(north: 3000)))
-        XCTAssertEqual(store.visitCount, 2)
-        let visits = store.visits(from: start.addingTimeInterval(-60), to: start.addingTimeInterval(9000))
-        XCTAssertEqual(visits.first?.departure, start.addingTimeInterval(7200))
-        XCTAssertNil(visits.last?.departure)
-    }
-
     func testDeleteBefore() {
         addPoint(at: 0, north: 0)
         addPoint(at: 100, north: 0)
-        addVisit(from: 10, to: 20)
         try? store.modelContext.save()
         store.delete(before: time(50))
         XCTAssertEqual(store.pointCount, 1)
-        XCTAssertEqual(store.visitCount, 0)
-    }
-}
-
-/// A CLVisit cannot be created, so imitate iOS notifications with a subclass that overrides the values
-final class FakeVisit: CLVisit {
-    private let arrival: Date
-    private let departure: Date
-    private let place: CLLocationCoordinate2D
-
-    init(arrival: Date, departure: Date, coordinate: CLLocationCoordinate2D) {
-        self.arrival = arrival
-        self.departure = departure
-        place = coordinate
-        super.init()
     }
 
-    required init?(coder: NSCoder) {
-        nil
+    /// Stay records written by earlier versions are all deleted by the cleanup, and points are left alone
+    func testPurgeLegacyVisitsDeletesThemAndKeepsPoints() throws {
+        addPoint(at: 0, north: 0)
+        addLegacyVisit(from: 10, to: 20)
+        addLegacyVisit(from: 30, to: nil, north: 500)
+        try store.modelContext.save()
+        XCTAssertEqual(store.legacyVisitCount, 2)
+        XCTAssertEqual(try LocationStore.purgeLegacyVisits(in: store.modelContext), 2)
+        XCTAssertEqual(store.legacyVisitCount, 0)
+        XCTAssertEqual(store.pointCount, 1)
+        // Running it again is harmless
+        XCTAssertEqual(try LocationStore.purgeLegacyVisits(in: store.modelContext), 0)
     }
-
-    override var arrivalDate: Date { arrival }
-    override var departureDate: Date { departure }
-    override var coordinate: CLLocationCoordinate2D { place }
-    override var horizontalAccuracy: CLLocationAccuracy { 20 }
 }
