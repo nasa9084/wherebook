@@ -1,4 +1,4 @@
-# Wherebook（足あと）
+# Wherebook
 
 自作の位置情報の記録アプリ（iOS）。位置をバックグラウンドで記録して、時間から・地図から調べる。記録は端末の中だけに保存する。
 
@@ -22,7 +22,7 @@ Capsulets（SideStore）の「足あと」から移るときは、Capsulets の�
 ## 構成
 
 - `project.yml` — XcodeGen の定義（Actions 上で `Wherebook.xcodeproj` を生成する。プロジェクトファイルはコミットしない）
-- `Apps/LocationLogApp/` — アプリの `@main`、`Info.plist`（位置情報の説明・裏での実行）、プライバシーマニフェスト、日本語の名前（`ja.lproj`）
+- `Apps/LocationLogApp/` — アプリの `@main`、`Info.plist`（位置情報の説明・裏での実行）、プライバシーマニフェスト
 - `Sources/Capsulets/LocationLog/` — 画面・記録・保存・検索・バックアップ。フォルダ名は分ける前（Capsulets）のまま
 - `Shared/AppGroup.swift` — 保存先（このアプリは `NO_APP_GROUP` でビルドするので、アプリの中の UserDefaults を使う）
 - `Tests/` — テスト（`docs/testing.md`）

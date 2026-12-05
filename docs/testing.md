@@ -20,7 +20,7 @@ Mac がないので、テストは GitHub Actions（`.github/workflows/test.yml`
 テストとは別に、`build.yml` も PR と main への push のたびに動く。何も配布しない（配布は `testflight.yml` を手で動かしたときだけ）。
 
 - `build` ジョブ: Wherebook（スキーム `Wherebook`）を署名なしの Release でビルドする
-- そのあと、アプリの Info.plist などを確かめる（PrivacyInfo.xcprivacy があること、iPhone だけ、Bundle ID、位置情報の説明と裏での位置の記録、拡張機能がないこと、日本語の名前があること、など）。違っていればジョブが失敗する
+- そのあと、アプリの Info.plist などを確かめる（PrivacyInfo.xcprivacy があること、iPhone だけ、Bundle ID、位置情報の説明と裏での位置の記録、拡張機能がないこと、ホーム画面の名前が Wherebook で言語別の上書きがないこと、など）。違っていればジョブが失敗する
 - テストのワークフローとは何も共有しない（キャッシュも成果物も渡さない）
 
 ## いつ何が動くか
