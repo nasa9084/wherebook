@@ -290,7 +290,7 @@ struct CloudBackupSettingsView: View {
                 Task {
                     await auth.signOut()
                     service.scheduleBackgroundRefresh()
-                    accountMessage = "ログアウトしました。"
+                    accountMessage = nil
                 }
             }
         } message: {
@@ -317,7 +317,7 @@ struct CloudBackupSettingsView: View {
                 using: request.url, callbackURLScheme: GoogleAuth.callbackScheme
             )
             try await auth.completeSignIn(callback: callback, request: request)
-            accountMessage = "ログインしました。"
+            accountMessage = nil
             service.scheduleBackgroundRefresh()
             service.runIfDue()
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
