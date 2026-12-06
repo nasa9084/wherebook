@@ -6,7 +6,7 @@ There is no Mac, so tests run only on GitHub Actions (`.github/workflows/test.ym
 
 | Target | What it covers | Host app |
 | --- | --- | --- |
-| `AppUnitTests` | The app's logic (searching, backup, and storage of location records) | `AppTestHost` |
+| `AppUnitTests` | The app's logic (searching, backup, and storage of location records; the offline parts of Google sign-in and the Drive backup) | `AppTestHost` |
 | `LocationLogAppUITests` | Wherebook launches and shows its screen, and asks for no location permission on launch or when opening Settings | `LocationLogApp` (the same target that is distributed) |
 
 - `AppTestHost` is a plain app that contains the app's logic (no App Group, same as Wherebook). It has no screen and does not start recording

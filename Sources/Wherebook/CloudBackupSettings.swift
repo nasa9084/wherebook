@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import SwiftUI
 
@@ -184,13 +185,45 @@ final class CloudBackupSettings: ObservableObject {
 /// Settings screen for automatic backups to Google Drive
 struct CloudBackupSettingsView: View {
     @ObservedObject private var settings = CloudBackupSettings.shared
+    @ObservedObject private var auth = GoogleAuth.shared
+    @ObservedObject private var service = CloudBackupService.shared
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+
+    @State private var accountMessage: String?
+    @State private var isConfirmingSignOut = false
 
     var body: some View {
         Form {
             Section {
-                Toggle("自動でバックアップする", isOn: $settings.isEnabled)
+                if auth.isSignedIn {
+                    LabeledContent("Google アカウント", value: "ログイン済み")
+                    Button("ログアウト", role: .destructive) {
+                        isConfirmingSignOut = true
+                    }
+                } else {
+                    Button("Google でログイン") {
+                        Task { await signIn() }
+                    }
+                }
+                if let accountMessage {
+                    Text(accountMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Google アカウント")
             } footer: {
-                Text("記録を月ごとのファイルにして、Google Drive の指定したフォルダへ送ります。送るたびに、今月と先月のファイルを新しくします。")
+                Text("Wherebook が見られるのは、Wherebook が Google Drive に作ったフォルダとファイルだけです。ほかのファイルは見えません。ログアウトすると、Wherebook と Google アカウントの連携を解除します（Drive に送ったファイルは残ります）。")
+            }
+
+            Section {
+                Toggle("自動でバックアップする", isOn: $settings.isEnabled)
+                Button(service.isRunning ? "送っています…" : "今すぐバックアップ") {
+                    Task { await service.run(manual: true) }
+                }
+                .disabled(!auth.isSignedIn || service.isRunning)
+            } footer: {
+                Text("記録を月ごとのファイル（「2026-12.json.gz」など）にして、Google Drive の指定したフォルダへ送ります。そのフォルダに初めて送るときはすべての月を、それからは今月と先月のファイルを送るたびに新しくします。「今すぐバックアップ」は Wi-Fi の設定にかかわらず送ります。")
             }
 
             Section {
@@ -234,6 +267,11 @@ struct CloudBackupSettingsView: View {
             }
 
             Section("状態") {
+                if settings.isEnabled, !auth.isSignedIn {
+                    Text("Google でログインすると、自動バックアップが始まります。")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
                 LabeledContent("最後に送った日時", value: settings.lastSuccess.map(LocationQueries.dateTimeText) ?? "まだありません")
                 if settings.isEnabled, let next = settings.schedule.nextOccurrence(after: Date()) {
                     LabeledContent("次の予定", value: LocationQueries.dateTimeText(next))
@@ -247,12 +285,47 @@ struct CloudBackupSettingsView: View {
         }
         .navigationTitle("Google Drive へのバックアップ")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("ログアウトしますか？", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+            Button("ログアウト", role: .destructive) {
+                Task {
+                    await auth.signOut()
+                    service.scheduleBackgroundRefresh()
+                    accountMessage = "ログアウトしました。"
+                }
+            }
+        } message: {
+            Text("自動バックアップは、もう一度ログインするまで止まります。")
+        }
+        .onChange(of: settings.isEnabled) {
+            service.scheduleBackgroundRefresh()
+            service.runIfDue()
+        }
         .onDisappear {
             // Save the cleaned-up name so the screen shows what is actually used
             let cleaned = settings.effectiveFolderName
             if settings.folderName != cleaned {
                 settings.folderName = cleaned
             }
+            service.scheduleBackgroundRefresh()
+        }
+    }
+
+    private func signIn() async {
+        let request = GoogleAuth.makeRequest()
+        do {
+            let callback = try await webAuthenticationSession.authenticate(
+                using: request.url, callbackURLScheme: GoogleAuth.callbackScheme
+            )
+            try await auth.completeSignIn(callback: callback, request: request)
+            accountMessage = "ログインしました。"
+            service.scheduleBackgroundRefresh()
+            service.runIfDue()
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            accountMessage = nil
+        } catch GoogleAuth.AuthError.cancelled {
+            accountMessage = nil
+        } catch {
+            accountMessage = error.localizedDescription
         }
     }
 

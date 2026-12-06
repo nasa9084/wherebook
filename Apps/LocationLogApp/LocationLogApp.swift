@@ -3,7 +3,11 @@ import SwiftUI
 /// Wherebook: records location points in the background and lets you look them up by time or on a map
 @main
 struct LocationLogApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
+        // Must be registered before launching finishes
+        CloudBackupService.registerBackgroundTask()
         // Resume location recording. This path is also taken when iOS launches the app in the background for a location notification
         LocationRecorder.shared.start()
     }
@@ -11,6 +15,16 @@ struct LocationLogApp: App {
     var body: some Scene {
         WindowGroup {
             LocationLogView()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                CloudBackupService.shared.runIfDue()
+            case .background:
+                CloudBackupService.shared.scheduleBackgroundRefresh()
+            default:
+                break
+            }
         }
     }
 }

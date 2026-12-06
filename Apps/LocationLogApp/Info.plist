@@ -10,6 +10,12 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<!-- Background app refresh, used to send the automatic Google Drive backup -->
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>tech.web-apps.wherebook.backup</string>
 	</array>
 </dict>
 </plist>
