@@ -10,7 +10,10 @@ name: Test
 on:
   push:
     branches: [main]
+    # The website does not affect the app
+    paths-ignore: ["website/**"]
   pull_request:
+    paths-ignore: ["website/**"]
   schedule:
     # cron is in UTC. 17:23 UTC = 2:23 JST (offset slightly from the top of the hour, which is busy)
     - cron: "23 17 * * *"

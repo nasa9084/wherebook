@@ -5,7 +5,10 @@ name: Build
 on:
   push:
     branches: [main]
+    # The website does not affect the app
+    paths-ignore: ["website/**"]
   pull_request:
+    paths-ignore: ["website/**"]
   workflow_dispatch:
 
 # Grant no permissions by default. Give only the needed permissions to the jobs that need them

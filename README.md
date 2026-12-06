@@ -29,11 +29,13 @@ When the location permission is "Always", in both the `coarse` and `detailed` re
 - `Apps/LocationLogApp/` — the app's `@main`, `Info.plist` (location usage descriptions, background mode), and the privacy manifest
 - `Sources/Wherebook/` — screens, recording, storage, search, and backup. Records are stored at `LocationLog/default.store` in Application Support; settings are stored in the app's own UserDefaults
 - `Tests/` — tests (see `docs/testing.md`)
+- `website/` — the app's web page, <https://wherebook.web-apps.tech/> (plain HTML, Japanese at `/`, English at `/en/`)
 
 ## CI
 
 - `.github/workflows/build.yml` — on PRs and pushes to main: an unsigned Release build and checks on the app's Info.plist. Distributes nothing
 - `.github/workflows/test.yml` — `unit app-launch` on PRs and pushes; `all` nightly and on manual runs (see `docs/testing.md`)
+- `.github/workflows/pages.yml` — publishes `website/` to GitHub Pages when it changes on main. The Pages site (source: GitHub Actions, custom domain) is managed in nasa9084/infrastructure. `build.yml` and `test.yml` skip changes that only touch `website/`
 - `.github/workflows/testflight.yml` — manual only. Signs a build from main and uploads it to TestFlight, using the secrets in the `testflight` environment. The build number is the run number + 100
 
 ## History
