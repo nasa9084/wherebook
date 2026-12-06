@@ -4,7 +4,6 @@ import SwiftUI
 /// Recording detail, location permission, and the number of accumulated records and deleting them
 struct LocationLogSettingsView: View {
     @ObservedObject private var recorder = LocationRecorder.shared
-    @Environment(\.dismiss) private var dismiss
 
     @State private var pointCount = 0
     @State private var oldestDate: Date?
@@ -17,137 +16,130 @@ struct LocationLogSettingsView: View {
     @AppStorage("locationLog.lastBackup") private var lastBackup = 0.0
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("記録の細かさ", selection: $recorder.mode) {
-                        ForEach(LocationRecorder.Mode.allCases) { mode in
-                            Text(mode.title).tag(mode)
-                        }
+        Form {
+            Section {
+                Picker("記録の細かさ", selection: $recorder.mode) {
+                    ForEach(LocationRecorder.Mode.allCases) { mode in
+                        Text(mode.title).tag(mode)
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } header: {
-                    Text("記録の細かさ")
-                } footer: {
-                    Text(recorder.mode.detail)
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("記録の細かさ")
+            } footer: {
+                Text(recorder.mode.detail)
+            }
 
-                Section {
-                    LabeledContent("位置情報の許可", value: authorizationText)
-                    if recorder.authorization == .notDetermined || recorder.authorization == .authorizedWhenInUse {
-                        Button("許可を求める") {
-                            recorder.requestAuthorizationIfNeeded()
-                        }
+            Section {
+                LabeledContent("位置情報の許可", value: authorizationText)
+                if recorder.authorization == .notDetermined || recorder.authorization == .authorizedWhenInUse {
+                    Button("許可を求める") {
+                        recorder.requestAuthorizationIfNeeded()
                     }
-                    Button("iOS の設定を開く") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    }
-                } footer: {
-                    Text("アプリを閉じている間も記録するには、位置情報を「常に」許可する必要があります。「使用中のみ」では、アプリを開いている間しか記録されません。")
                 }
+                Button("iOS の設定を開く") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            } footer: {
+                Text("アプリを閉じている間も記録するには、位置情報を「常に」許可する必要があります。「使用中のみ」では、アプリを開いている間しか記録されません。")
+            }
 
-                Section("記録") {
-                    LabeledContent("記録した点", value: "\(pointCount)件")
-                    LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
-                    if let status = LocationStore.shared.openStatusText {
-                        Text(status)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let oldestDate {
-                        LabeledContent("いちばん古い記録", value: LocationQueries.dateText(oldestDate))
-                    }
-                    NavigationLink("最近記録した点を見る") {
-                        LocationPointListView()
-                    }
-                    NavigationLink("1日ごとの記録数を見る") {
-                        DailyCountListView()
-                    }
+            Section("記録") {
+                LabeledContent("記録した点", value: "\(pointCount)件")
+                LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
+                if let status = LocationStore.shared.openStatusText {
+                    Text(status)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
+                if let oldestDate {
+                    LabeledContent("いちばん古い記録", value: LocationQueries.dateText(oldestDate))
+                }
+                NavigationLink("最近記録した点を見る") {
+                    LocationPointListView()
+                }
+                NavigationLink("1日ごとの記録数を見る") {
+                    DailyCountListView()
+                }
+            }
 
-                Section {
-                    Button("バックアップを書き出す") {
-                        exportBackup()
-                    }
-                    Button("バックアップから読み込む") {
-                        isImporting = true
-                    }
-                    if lastBackup > 0 {
-                        LabeledContent(
-                            "最後に書き出した日",
-                            value: LocationQueries.dateText(Date(timeIntervalSince1970: lastBackup))
-                        )
-                    }
-                    NavigationLink("Google Drive へ自動でバックアップ") {
-                        CloudBackupSettingsView()
-                    }
-                    if let backupMessage {
-                        Text(backupMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("バックアップ")
-                } footer: {
-                    Text("すべての記録を 1 つのファイルにして、「ファイル」で選んだ場所（Google Drive、iCloud Drive など）に保存します。読み込むと、いまの記録にない分だけが足されます。自動バックアップの月ごとのファイルも、まとめて選んで読み込めます。")
+            Section {
+                Button("バックアップを書き出す") {
+                    exportBackup()
                 }
+                Button("バックアップから読み込む") {
+                    isImporting = true
+                }
+                if lastBackup > 0 {
+                    LabeledContent(
+                        "最後に書き出した日",
+                        value: LocationQueries.dateText(Date(timeIntervalSince1970: lastBackup))
+                    )
+                }
+                NavigationLink("Google Drive へ自動でバックアップ") {
+                    CloudBackupSettingsView()
+                }
+                if let backupMessage {
+                    Text(backupMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("バックアップ")
+            } footer: {
+                Text("すべての記録を 1 つのファイルにして、「ファイル」で選んだ場所（Google Drive、iCloud Drive など）に保存します。読み込むと、いまの記録にない分だけが足されます。自動バックアップの月ごとのファイルも、まとめて選んで読み込めます。")
+            }
 
-                Section {
-                    Button("1年より前の記録を削除", role: .destructive) {
-                        isConfirmingDeleteOld = true
-                    }
-                    Button("すべての記録を削除", role: .destructive) {
-                        isConfirmingDeleteAll = true
-                    }
-                } footer: {
-                    Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。")
+            Section {
+                Button("1年より前の記録を削除", role: .destructive) {
+                    isConfirmingDeleteOld = true
                 }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完了") { dismiss() }
+                Button("すべての記録を削除", role: .destructive) {
+                    isConfirmingDeleteAll = true
                 }
+            } footer: {
+                Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。")
             }
-            .confirmationDialog("1年より前の記録を削除しますか？", isPresented: $isConfirmingDeleteOld, titleVisibility: .visible) {
-                Button("削除", role: .destructive) {
-                    let cutoff = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
-                    LocationStore.shared.delete(before: cutoff)
-                    reloadCounts()
-                }
-            } message: {
-                Text("元に戻せません。")
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("1年より前の記録を削除しますか？", isPresented: $isConfirmingDeleteOld, titleVisibility: .visible) {
+            Button("削除", role: .destructive) {
+                let cutoff = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+                LocationStore.shared.delete(before: cutoff)
+                reloadCounts()
             }
-            .confirmationDialog("すべての記録を削除しますか？", isPresented: $isConfirmingDeleteAll, titleVisibility: .visible) {
-                Button("すべて削除", role: .destructive) {
-                    LocationStore.shared.deleteAll()
-                    reloadCounts()
-                }
-            } message: {
-                Text("元に戻せません。")
+        } message: {
+            Text("元に戻せません。")
+        }
+        .confirmationDialog("すべての記録を削除しますか？", isPresented: $isConfirmingDeleteAll, titleVisibility: .visible) {
+            Button("すべて削除", role: .destructive) {
+                LocationStore.shared.deleteAll()
+                reloadCounts()
             }
-            .onAppear(perform: reloadCounts)
-            .fileExporter(
-                isPresented: $isExporting,
-                document: backupDocument,
-                contentType: .gzip,
-                defaultFilename: backupFilename
-            ) { result in
-                switch result {
-                case .success:
-                    lastBackup = Date().timeIntervalSince1970
-                    backupMessage = "書き出しました。"
-                case .failure(let error):
-                    backupMessage = "書き出せませんでした: \(error.localizedDescription)"
-                }
-                backupDocument = nil
+        } message: {
+            Text("元に戻せません。")
+        }
+        .onAppear(perform: reloadCounts)
+        .fileExporter(
+            isPresented: $isExporting,
+            document: backupDocument,
+            contentType: .gzip,
+            defaultFilename: backupFilename
+        ) { result in
+            switch result {
+            case .success:
+                lastBackup = Date().timeIntervalSince1970
+                backupMessage = "書き出しました。"
+            case .failure(let error):
+                backupMessage = "書き出せませんでした: \(error.localizedDescription)"
             }
-            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json], allowsMultipleSelection: true) { result in
-                importBackup(result)
-            }
+            backupDocument = nil
+        }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json], allowsMultipleSelection: true) { result in
+            importBackup(result)
         }
     }
 
