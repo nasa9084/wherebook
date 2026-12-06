@@ -233,7 +233,7 @@ struct CloudBackupSettingsView: View {
             } header: {
                 Text("フォルダ")
             } footer: {
-                Text("マイドライブからの場所を「backups/wherebook」のように「/」で区切って書くと、その順にフォルダを作ってその中に送ります（\(CloudBackupSettings.maxFolderDepth)階層まで）。変えると、次からは新しい場所に送ります（前のフォルダはそのまま残ります）。Wherebook が作ったフォルダしか使えないので、同じ名前のフォルダを自分で作ってあっても、別に作られます。")
+                Text("マイドライブからの場所を「backups/wherebook」のように「/」で区切って書くと、その順にフォルダを作ってその中に送ります（\(CloudBackupSettings.maxFolderDepth)階層まで）。変えると、次からは新しい場所に送ります（前のフォルダはそのまま残ります）。Wherebook が作ったフォルダしか使えないので、同じ名前のフォルダを自分で作ってあっても、別に作られます。Wherebook が作ったフォルダは、Google Drive で別の場所へ移したり名前を変えたりしても、ここを変えない限りそのまま使い続けます。ゴミ箱に入れたり削除したりすると、次に送るときにここに書いた場所へもう一度作ります。")
             }
 
             Section {
@@ -290,7 +290,7 @@ struct CloudBackupSettingsView: View {
                 Task {
                     await auth.signOut()
                     service.scheduleBackgroundRefresh()
-                    accountMessage = "ログアウトしました。"
+                    accountMessage = nil
                 }
             }
         } message: {
@@ -317,7 +317,7 @@ struct CloudBackupSettingsView: View {
                 using: request.url, callbackURLScheme: GoogleAuth.callbackScheme
             )
             try await auth.completeSignIn(callback: callback, request: request)
-            accountMessage = "ログインしました。"
+            accountMessage = nil
             service.scheduleBackgroundRefresh()
             service.runIfDue()
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {

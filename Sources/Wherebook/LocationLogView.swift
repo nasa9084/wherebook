@@ -45,7 +45,8 @@ struct LocationLogView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showsSettings) {
+            // Full screen: as a sheet, its size did not match the screen and the map showed beside it
+            .fullScreenCover(isPresented: $showsSettings) {
                 LocationLogSettingsView()
             }
         }
