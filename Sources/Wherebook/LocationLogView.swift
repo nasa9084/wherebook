@@ -45,8 +45,8 @@ struct LocationLogView: View {
                     }
                 }
             }
-            // Full screen: as a sheet, its size did not match the screen and the map showed beside it
-            .fullScreenCover(isPresented: $showsSettings) {
+            // Pushed rather than presented, so it gets the system back button wherever the device puts it
+            .navigationDestination(isPresented: $showsSettings) {
                 LocationLogSettingsView()
             }
         }
