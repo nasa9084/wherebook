@@ -75,6 +75,10 @@ jobs:
           expect "LocationLogApp ITSAppUsesNonExemptEncryption" "$(get "$APP" ITSAppUsesNonExemptEncryption)" false
           # Location, and background location recording (this is what the app is for)
           expect "LocationLogApp UIBackgroundModes" "$(get "$APP" UIBackgroundModes:0)" location
+          # Background app refresh for the automatic Google Drive backup, with its one task identifier
+          expect "LocationLogApp UIBackgroundModes:1" "$(get "$APP" UIBackgroundModes:1)" fetch
+          expect "LocationLogApp UIBackgroundModes:2" "$(get "$APP" UIBackgroundModes:2)" ""
+          expect "LocationLogApp BGTaskSchedulerPermittedIdentifiers" "$(get "$APP" BGTaskSchedulerPermittedIdentifiers:0)" tech.web-apps.wherebook.backup
           [ -n "$(get "$APP" NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::$APP has no location usage description"; fail=1; }
           # No extensions
           [ ! -d "$P/$APP/PlugIns" ] || { echo "::error::$APP contains extensions"; fail=1; }

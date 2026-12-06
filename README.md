@@ -1,6 +1,6 @@
 # Wherebook
 
-A personal location-logging app for iOS. It records your location in the background, and lets you look the records up by time or on a map. It records location points only; it does not record stays (CLVisit). Records are kept on the device only.
+A personal location-logging app for iOS. It records your location in the background, and lets you look the records up by time or on a map. It records location points only; it does not record stays (CLVisit). Records are kept on the device; the only thing that leaves it is an optional backup to your own Google Drive.
 
 The app target is `LocationLogApp`.
 
@@ -22,6 +22,12 @@ To move over from "Ashiato" in Capsulets (SideStore), export a backup in Capsule
 ## Background recording
 
 When the location permission is "Always", in both the `coarse` and `detailed` recording modes, iOS wakes the app in the background on significant location changes (`startMonitoringSignificantLocationChanges`), relaunching it even if it was terminated. On launch, `LocationRecorder.start()` resumes recording.
+
+## Google Drive backup
+
+Optional (Settings → Backup → Google Drive). Signing in uses OAuth 2.0 with PKCE through `ASWebAuthenticationSession`, with no SDK (`GoogleAuth.swift`); the client is the iOS OAuth client of the Google Cloud project `wherebook` (its ID is in `GoogleAuth.clientID`; not a secret). The only scope is `drive.file`, so the app sees only the files and folders it created. The refresh token is kept in the keychain (this device only).
+
+Records go to the configured folder as monthly files (`YYYY-MM.json.gz`, the same format as a manual export, so they can be imported as they are). The first time a folder is used, every month with records is sent; after that, this month and last month are replaced on each run. A run starts once the scheduled time has passed, when the app becomes active, when iOS wakes it for a location update, or from a background app refresh (`tech.web-apps.wherebook.backup`). The Wi-Fi-only setting is applied with `allowsCellularAccess` / `allowsExpensiveNetworkAccess`.
 
 ## Layout
 

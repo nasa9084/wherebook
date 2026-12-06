@@ -86,8 +86,11 @@ Troubleshooting:
   - The only required-reason API in the code is UserDefaults (read only by the app itself, `CA92.1`)
   - File timestamps, system boot time, and disk space are not used (file size via `fileSizeKey` is not covered)
   - Unconfirmed: the reason codes and the API list could not be checked on Apple's page directly; they were checked against a copy of Apple's page ([gist](https://gist.github.com/mironal/9169633fb09c06c2f8f781ebe01644b7), 2024-02) and [Microsoft's explanation](https://learn.microsoft.com/dotnet/maui/ios/privacy-manifest). If something is missing, Apple sends an email on upload
-- "App Privacy" answers (**owner**): "collect" means transmitting data off the device in a way that makes it accessible; data handled only on the device is not "collected" ([App privacy details](https://developer.apple.com/support/app-privacy-on-the-app-store)). There is no networking code and the data stays on the device, so "Data Not Collected" is expected to be the answer
+- "App Privacy" answers (**owner**): "collect" means transmitting data off the device in a way that makes it accessible to the developer or third parties for longer than needed to serve the request; data handled only on the device is not "collected" ([App privacy details](https://developer.apple.com/support/app-privacy-on-the-app-store))
   - Only location points are recorded (stays are not recorded; stay records from earlier versions are deleted at launch). Location records stay on the device. Exporting a backup only saves a file to a place the owner chooses in Files
+  - The only network traffic is the optional automatic backup: when the user signs in with Google and turns it on, the monthly files go straight from the device to the user's own Google Drive (scope `drive.file`; no developer server). The developer never receives the data
+  - (opinion) This is storage the user chose for their own data, not collection by the developer, so "Data Not Collected" still looks like the answer. Unconfirmed: Apple's page does not address backups to the user's own cloud account directly. If in doubt, declaring "Location → Precise Location, App Functionality, not linked to identity, not used for tracking" is the conservative choice
+  - Google OAuth: the consent screen is published to production (refresh tokens in testing mode expire after 7 days). Branding uses https://wherebook.web-apps.tech/ and https://privacy.web-apps.tech/#wherebook
 
 ## The location-log app
 
@@ -115,4 +118,5 @@ From "Ashiato" in Capsulets on SideStore, export a backup there and import it in
 
 - How the app behaves with "While Using"
 - Importing an exported file in another app (via Files / Google Drive)
+- The automatic Google Drive backup: signing in, the first upload of every month, the background runs (when iOS actually wakes the app), and the Wi-Fi-only setting
 - ~~Signing on CI and uploading to TestFlight~~ (verified 2026-12-05)

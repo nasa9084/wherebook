@@ -92,7 +92,7 @@ struct LocationLogSettingsView: View {
                 } header: {
                     Text("バックアップ")
                 } footer: {
-                    Text("すべての記録を 1 つのファイルにして、「ファイル」で選んだ場所（Google Drive、iCloud Drive など）に保存します。読み込むと、いまの記録にない分だけが足されます。")
+                    Text("すべての記録を 1 つのファイルにして、「ファイル」で選んだ場所（Google Drive、iCloud Drive など）に保存します。読み込むと、いまの記録にない分だけが足されます。自動バックアップの月ごとのファイルも、まとめて選んで読み込めます。")
                 }
 
                 Section {
@@ -103,7 +103,7 @@ struct LocationLogSettingsView: View {
                         isConfirmingDeleteAll = true
                     }
                 } footer: {
-                    Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときだけです。")
+                    Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。")
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -145,7 +145,7 @@ struct LocationLogSettingsView: View {
                 }
                 backupDocument = nil
             }
-            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json]) { result in
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json], allowsMultipleSelection: true) { result in
                 importBackup(result)
             }
         }
@@ -167,26 +167,32 @@ struct LocationLogSettingsView: View {
         }
     }
 
-    private func importBackup(_ result: Result<URL, Error>) {
+    private func importBackup(_ result: Result<[URL], Error>) {
         do {
-            let url = try result.get()
-            // The procedure for reading a file outside the app that was chosen in "Files"
-            let isScoped = url.startAccessingSecurityScopedResource()
-            defer {
-                if isScoped {
-                    url.stopAccessingSecurityScopedResource()
+            var added = 0
+            var dropped = 0
+            // Several files can be chosen at once (the monthly files of the automatic backup)
+            for url in try result.get() {
+                // The procedure for reading a file outside the app that was chosen in "Files"
+                let isScoped = url.startAccessingSecurityScopedResource()
+                defer {
+                    if isScoped {
+                        url.stopAccessingSecurityScopedResource()
+                    }
                 }
+                // Reject files that are too large before reading (so the app does not run out of memory and crash)
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard size <= LocationBackup.maxFileSize else { throw LocationBackup.BackupError.tooLarge }
+                let (backup, droppedHere) = try LocationBackup(fileData: Data(contentsOf: url)).sanitized()
+                added += try LocationStore.shared.merge(backup)
+                dropped += droppedHere
             }
-            // Reject files that are too large before reading (so the app does not run out of memory and crash)
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard size <= LocationBackup.maxFileSize else { throw LocationBackup.BackupError.tooLarge }
-            let (backup, dropped) = try LocationBackup(fileData: Data(contentsOf: url)).sanitized()
-            let added = try LocationStore.shared.merge(backup)
             backupMessage = "読み込みました（点 \(added)件を追加）。"
                 + (dropped > 0 ? "値がおかしい記録 \(dropped)件は読み込みませんでした。" : "")
             reloadCounts()
         } catch {
             backupMessage = "読み込めませんでした: \(error.localizedDescription)"
+            reloadCounts()
         }
     }
 

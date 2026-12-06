@@ -174,6 +174,8 @@ extension LocationRecorder: CLLocationManagerDelegate {
             for location in locations {
                 record(location)
             }
+            // iOS gives a few seconds of background time here, which is one of the chances to send a due backup
+            CloudBackupService.shared.runIfDue()
         }
     }
 
