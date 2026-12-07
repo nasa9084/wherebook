@@ -7,9 +7,9 @@ BUNDLE_ID=tech.web-apps.wherebook
 # Ueno Park (DemoData.searchCenter)
 LOCATION=35.7148,139.7731
 
-# The newest iOS runtime, and on it a "Pro Max" iPhone (the 6.9-inch display App Store Connect requires)
+# The newest general iOS runtime (not a device-specific one such as "...iOS-27-2-iPhone19-4"), and on it a "Pro Max" iPhone (the 6.9-inch display App Store Connect requires)
 runtimes=$(xcrun simctl list runtimes available -j)
-runtime=$(echo "$runtimes" | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+runtime=$(echo "$runtimes" | jq -r '[.runtimes[] | select(.platform == "iOS" and (.identifier | test("iOS-[0-9]+-[0-9]+$")))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
 echo "Runtime: $runtime"
 UDID=$(xcrun simctl list devices available -j | jq -r --arg rt "$runtime" '.devices[$rt] // [] | map(select(.name | test("Pro Max"))) | last | .udid // empty')
 if [ -z "$UDID" ]; then
