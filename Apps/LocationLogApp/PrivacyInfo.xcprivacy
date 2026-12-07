@@ -8,7 +8,7 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- Nothing is sent to the developer or used by anyone but the user (see docs/app-store-readiness.md, "Privacy") -->
+	<!-- Nothing is sent to the developer or used by anyone but the user -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>

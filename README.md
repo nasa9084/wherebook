@@ -12,9 +12,9 @@ There is no App Group (there are no extensions to share data with).
 
 ## Installing
 
-The app is distributed through TestFlight (App Store release is in preparation; see `docs/app-store-readiness.md` for what is left).
+Wherebook is on the App Store (Japan). Test builds go out through TestFlight (see `docs/release.md`).
 
-1. Install Wherebook from the TestFlight app
+1. Install Wherebook from the App Store
 2. Choose "Always" for the location permission to keep recording while the app is closed ("While Using" still records while the app is open)
 
 To move over from "Ashiato" in Capsulets (SideStore), export a backup in Capsulets (Ashiato → Settings → Backup) and import it from the same section in Wherebook. Wherebook names its exports `wherebook-<date>.json`, and it can also import files with the name Capsulets used. Old backups that contain stays can be imported, but the stays are dropped (only the points are imported). Stay records left on the device by earlier versions are deleted once at launch.
@@ -34,7 +34,8 @@ Records go to the configured folder as monthly files (`YYYY-MM.json.gz`, the sam
 - `project.yml` — XcodeGen spec (`Wherebook.xcodeproj` is generated on Actions; the project file is not committed)
 - `Apps/LocationLogApp/` — the app's `@main`, `Info.plist` (location usage descriptions, background mode), and the privacy manifest
 - `Sources/Wherebook/` — screens, recording, storage, search, and backup. Records are stored at `LocationLog/default.store` in Application Support; settings are stored in the app's own UserDefaults
-- `Tests/` — tests (see `docs/testing.md`)
+- `Tests/` — tests, including the App Store screenshot test (see `docs/testing.md`)
+- `docs/` — `testing.md` (tests and screenshots), `release.md` (TestFlight uploads and signing)
 - `website/` — the app's web page, <https://wherebook.web-apps.tech/> (plain HTML, Japanese at `/`, English at `/en/`)
 
 ## CI
@@ -42,7 +43,8 @@ Records go to the configured folder as monthly files (`YYYY-MM.json.gz`, the sam
 - `.github/workflows/build.yml` — on PRs and pushes to main: an unsigned Release build and checks on the app's Info.plist. Distributes nothing
 - `.github/workflows/test.yml` — `unit app-launch` on PRs and pushes; `all` nightly and on manual runs (see `docs/testing.md`)
 - `.github/workflows/pages.yml` — publishes `website/` to GitHub Pages when it changes on main. The Pages site (source: GitHub Actions, custom domain) is managed in nasa9084/infrastructure. `build.yml` and `test.yml` skip changes that only touch `website/`
-- `.github/workflows/testflight.yml` — manual only. Signs a build from main and uploads it to TestFlight, using the secrets in the `testflight` environment. The build number is the run number + 100
+- `.github/workflows/screenshots.yml` — manual (and on PRs that change the screenshot setup). Takes the App Store screenshots with made-up records on simulators (see `docs/testing.md`)
+- `.github/workflows/testflight.yml` — manual only. Signs a build from main and uploads it to TestFlight, using the secrets in the `testflight` environment. The build number is the run number + 100 (see `docs/release.md`)
 
 ## History
 
