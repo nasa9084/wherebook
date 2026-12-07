@@ -22,7 +22,8 @@ enum DemoData {
 
     private static var calendar: Calendar { .current }
 
-    /// Replace the records and settings with the demo set. Call before the recorder starts
+    /// Replace the records and settings with the demo set. Call before the recorder would start
+    /// (the recorder is not started in demo mode, so the simulator's own location is not added)
     static func install() {
         guard isActive else { return }
         let defaults = UserDefaults.standard
@@ -33,6 +34,11 @@ enum DemoData {
         defaults.set(0, forKey: "cloudBackup.minute")
         defaults.set("backups/wherebook", forKey: "cloudBackup.folderName")
         defaults.set(true, forKey: "cloudBackup.wifiOnly")
+
+        // "Detailed" since before the first demo record, so the per-day list shows the detail for every day
+        let historyStart = calendar.date(byAdding: .day, value: -15, to: Date())!
+        ModeHistory().clear()
+        ModeHistory().record("detailed", at: historyStart)
 
         let store = LocationStore.shared
         store.deleteAll()
@@ -120,9 +126,22 @@ enum DemoData {
                     latitude: from.latitude + (to.latitude - from.latitude) * fraction + (random.unit() - 0.5) * jitter,
                     longitude: from.longitude + (to.longitude - from.longitude) * fraction + (random.unit() - 0.5) * jitter,
                     accuracy: 5 + random.unit() * 10,
-                    recordedInBackground: true
+                    // Mostly with the app closed, sometimes while looking at it
+                    recordedInBackground: random.unit() < 0.85
                 ))
                 time += spacing / speed
+            }
+            // While staying, iOS rests the GPS: only a point now and then
+            var stayed = 0
+            while stayed < to.stayMinutes {
+                points.append(LocationPoint(
+                    timestamp: time + TimeInterval(stayed * 60),
+                    latitude: to.latitude + (random.unit() - 0.5) * 0.0002,
+                    longitude: to.longitude + (random.unit() - 0.5) * 0.0002,
+                    accuracy: 10 + random.unit() * 20,
+                    recordedInBackground: true
+                ))
+                stayed += 10 + random.next(upTo: 10)
             }
             time += TimeInterval(to.stayMinutes * 60)
         }

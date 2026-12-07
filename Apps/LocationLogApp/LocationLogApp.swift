@@ -13,6 +13,9 @@ struct LocationLogApp: App {
         // Must be registered before launching finishes
         CloudBackupService.registerBackgroundTask()
         // Resume location recording. This path is also taken when iOS launches the app in the background for a location notification
+        #if DEBUG
+        if DemoData.isActive { return }
+        #endif
         LocationRecorder.shared.start()
     }
 

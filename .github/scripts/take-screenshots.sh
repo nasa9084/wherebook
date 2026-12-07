@@ -31,7 +31,7 @@ xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 # A clean status bar (Apple's usual 9:41, full battery and signal)
 xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
-  --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 xcrun simctl location "$UDID" set "$LOCATION"
 
 # Install the app and grant "Always" location access, so no permission dialog appears
