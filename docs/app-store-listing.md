@@ -68,10 +68,10 @@ Leave empty for the first version (it is not shown for 1.0).
 
 ## Screenshots
 
-- Required: the 6.9-inch iPhone set (1320 × 2868 or 2868 × 1320, or 1290 × 2796 / 2796 × 1290), 1 to 10 images. App Store Connect scales them down for smaller iPhones
-- Suggested set (3–5 images): the by-time screen with a day's route; the by-place screen with the list of times; the recording-detail settings; the Google Drive backup settings
-- They must show real app screens; avoid showing a real home address or other personal places in the route
-- Screenshots from the owner's iPhone may not match an accepted size, in which case they would need to be taken on a simulator (to be decided)
+- Required (as of 2026-12): **iPhone with Dynamic Island (medium display)**, 1179 × 2556 or 1206 × 2622 portrait, 1 to 10 images. The large-display set (1260 × 2736, 1290 × 2796 or 1320 × 2868) is optional. Each image must go to the slot of its own size, or App Store Connect rejects it as an invalid size ([Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications))
+- iPhone Duo screenshots (1398 × 2034 outer, 2007 × 2853 inner) are optional for now; the page says they become required from April 2027 for apps built with the iOS 27.1 SDK or later
+- Taken in CI with made-up records: Actions → Screenshots → Run workflow. The `screenshots-medium` artifact is the required set, `screenshots-large` the large-display one
+- Set (5 images): the by-time screen with a day's route; the by-map search; the recording-detail settings; the per-day counts; the Google Drive backup settings
 
 ## App Review information
 

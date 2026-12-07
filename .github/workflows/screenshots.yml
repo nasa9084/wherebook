@@ -1,6 +1,7 @@
 name: Screenshots
 
-# Takes the App Store screenshots with made-up records; the images are in the "screenshots" artifact.
+# Takes the App Store screenshots with made-up records; the images are in the "screenshots-medium" and
+# "screenshots-large" artifacts (App Store Connect requires the medium display set).
 # Runs by hand, and on PRs that change the screenshot setup itself
 on:
   workflow_dispatch:
@@ -15,7 +16,18 @@ permissions: {}
 
 jobs:
   screenshots:
+    name: screenshots (${{ matrix.display }})
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # "iPhone with Dynamic Island (medium display)", the set App Store Connect requires (1206 x 2622 on the 17 Pro)
+          - display: medium
+            device: "Pro$"
+          # "iPhone with Dynamic Island (large display)" (1320 x 2868 on the 17 Pro Max)
+          - display: large
+            device: "Pro Max$"
     permissions:
       contents: read
     timeout-minutes: 60
@@ -28,15 +40,17 @@ jobs:
         run: .github/scripts/setup-xcode.sh
 
       - name: Take the screenshots
-        run: .github/scripts/take-screenshots.sh
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: .github/scripts/take-screenshots.sh "$DEVICE"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.display }}
           path: build/screenshots/*.png
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: screenshots-result
+          name: screenshots-result-${{ matrix.display }}
           path: build/*.xcresult
