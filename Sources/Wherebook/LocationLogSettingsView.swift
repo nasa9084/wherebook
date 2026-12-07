@@ -103,6 +103,12 @@ struct LocationLogSettingsView: View {
             } footer: {
                 Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。")
             }
+
+            Section("このアプリについて") {
+                Link("プライバシーポリシー", destination: URL(string: "https://privacy.web-apps.tech/#wherebook")!)
+                Link("サポート・お問い合わせ", destination: URL(string: "https://wherebook.web-apps.tech/")!)
+                LabeledContent("バージョン", value: appVersion)
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("1年より前の記録を削除しますか？", isPresented: $isConfirmingDeleteOld, titleVisibility: .visible) {
@@ -141,6 +147,14 @@ struct LocationLogSettingsView: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json], allowsMultipleSelection: true) { result in
             importBackup(result)
         }
+    }
+
+    /// "1.0 (110)"
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
     }
 
     private var backupFilename: String {

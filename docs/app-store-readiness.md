@@ -21,11 +21,11 @@ Written on 2026-12-01 from Apple's documentation (moved over from the same docum
 | Join the Apple Developer Program; decide the name and Bundle ID | Owner | Done (Bundle ID `tech.web-apps.wherebook` decided 2026-12-04) |
 | Signing on CI and uploading to TestFlight (see "Uploading to TestFlight" below) | Owner (steps below) + code | Done (first successful upload 2026-12-05) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | Code | Done (see "Privacy" below) |
-| "App Privacy" answers in App Store Connect | Owner | Not yet (expected to be "Data Not Collected") |
-| Privacy policy URL (required both in App Store Connect and inside the app) | Owner (page) + code (in-app link) | Not yet |
+| "App Privacy" answers in App Store Connect | Owner | Not yet (expected to be "Data Not Collected"; see "Privacy" below) |
+| Privacy policy URL (required both in App Store Connect and inside the app) | Owner (App Store Connect) + code (in-app link) | Page: https://privacy.web-apps.tech/#wherebook. In-app link: Settings → このアプリについて. App Store Connect: not yet |
 | Export compliance (encryption) | Code (done) + owner to confirm | `ITSAppUsesNonExemptEncryption = NO` is set |
-| Screenshots, description, keywords, category, support URL, age rating | Owner | Not yet |
-| Icon (currently a placeholder) | Owner decides, code swaps it in | Not yet |
+| Screenshots, description, keywords, category, support URL, age rating | Owner | Not yet. Drafts in [app-store-listing.md](app-store-listing.md); support URL https://wherebook.web-apps.tech/ |
+| Icon | Owner decides, code swaps it in | Done (2026-12-07) |
 
 ### Uploading to TestFlight (no Mac, CI only)
 
@@ -96,8 +96,8 @@ Troubleshooting:
 
 | Task | Who |
 | --- | --- |
-| Explain on screen what the "Always" permission is used for before asking for it | Code |
-| Explain the background location use in the review notes (including how to reach the screen that shows the records) | Owner |
+| Explain on screen what the "Always" permission is used for before asking for it | Code (done: the permission is asked only after choosing a recording detail in Settings, under the explanation) |
+| Explain the background location use in the review notes (including how to reach the screen that shows the records) | Owner (draft in [app-store-listing.md](app-store-listing.md)) |
 | Confirm on a device that the app is usable with "While Using" or "Don't Allow" | Owner (device) |
 
 - Background execution must be used only for its intended purpose (location) ([2.5.4](https://developer.apple.com/app-store/review/guidelines/)). Location should be used only when directly relevant to the features, with the purpose explained in the app (5.1.5). The usage descriptions (`NSLocation…UsageDescription`) are in place
