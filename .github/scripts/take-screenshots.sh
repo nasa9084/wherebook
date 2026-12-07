@@ -48,8 +48,10 @@ xcrun xcresulttool export attachments --path build/screenshots.xcresult --output
 # Rename the exported files after the attachment names
 jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' build/attachments/manifest.json \
   | while IFS=$'\t' read -r file name; do
+      # Only the screenshots this test named (such as "01-by-time"), not Xcode's own attachments
       base="${name%%_*}"
-      cp "build/attachments/$file" "build/screenshots/${base%.png}.png"
+      base="${base%.png}"
+      if [[ "$base" =~ ^[0-9][0-9]-[a-z-]+$ ]]; then cp "build/attachments/$file" "build/screenshots/$base.png"; fi
     done
 for f in build/screenshots/*.png; do
   echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ { printf "%s ", $2 }')"

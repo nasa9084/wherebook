@@ -31,7 +31,11 @@ final class ScreenshotTests: XCTestCase {
         // 3. Settings: the recording detail and the permission
         app.buttons["時間から"].firstMatch.tap()
         app.buttons["設定"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["通った道まで"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "約 20 m おきに")).firstMatch
+                .waitForExistence(timeout: 15),
+            "設定の画面で「通った道まで」が選ばれていない"
+        )
         sleep(1)
         snapshot("03-settings")
 
