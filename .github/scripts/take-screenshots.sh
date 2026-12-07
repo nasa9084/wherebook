@@ -1,0 +1,51 @@
+#!/bin/bash
+# Take the App Store screenshots on a 6.9-inch iPhone simulator with made-up records (Tests/Screenshots).
+# Output: build/screenshots/*.png (named after the attachments, e.g. 01-by-time.png)
+set -euo pipefail
+
+BUNDLE_ID=tech.web-apps.wherebook
+# Ueno Park (DemoData.searchCenter)
+LOCATION=35.7148,139.7731
+
+# The newest iOS runtime, and on it a "Pro Max" iPhone (the 6.9-inch display App Store Connect requires)
+runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+UDID=$(xcrun simctl list devices available -j | jq -r --arg rt "$runtime" '.devices[$rt] // [] | map(select(.name | test("Pro Max"))) | last | .udid // empty')
+if [ -z "$UDID" ]; then
+  devicetype=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("^iPhone.*Pro Max$"))] | last | .identifier')
+  UDID=$(xcrun simctl create "Screenshots" "$devicetype" "$runtime")
+fi
+xcrun simctl list devices | grep "$UDID"
+
+destination=(-project Wherebook.xcodeproj -scheme Screenshots -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData)
+mkdir -p build
+xcodebuild build-for-testing "${destination[@]}" -resultBundlePath build/screenshots-build.xcresult 2>&1 \
+  | grep -E "error:|warning: .*DemoData|BUILD (SUCCEEDED|FAILED)" || true
+
+xcrun simctl boot "$UDID" || true
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+# A clean status bar (Apple's usual 9:41, full battery and signal)
+xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+  --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+xcrun simctl location "$UDID" set "$LOCATION"
+
+# Install the app and grant "Always" location access, so no permission dialog appears
+app=$(find build/DerivedData/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" ! -name "*Runner*" | head -1)
+xcrun simctl install "$UDID" "$app"
+xcrun simctl privacy "$UDID" grant location-always "$BUNDLE_ID"
+
+xcodebuild test-without-building "${destination[@]}" -resultBundlePath build/screenshots.xcresult 2>&1 \
+  | grep -E "Test (Case|Suite)|error|XCTAssert" || true
+
+rm -rf build/attachments build/screenshots
+mkdir -p build/screenshots
+xcrun xcresulttool export attachments --path build/screenshots.xcresult --output-path build/attachments
+# Rename the exported files after the attachment names
+jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' build/attachments/manifest.json \
+  | while IFS=$'\t' read -r file name; do
+      base="${name%%_*}"
+      cp "build/attachments/$file" "build/screenshots/${base%.png}.png"
+    done
+for f in build/screenshots/*.png; do
+  echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ { printf "%s ", $2 }')"
+done
+[ -n "$(ls build/screenshots)" ] || { echo "::error::No screenshots were taken"; exit 1; }

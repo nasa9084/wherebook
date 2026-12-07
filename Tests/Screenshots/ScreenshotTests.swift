@@ -1,0 +1,77 @@
+import XCTest
+
+/// Takes the App Store screenshots. The app is launched with made-up records (DemoData, Debug builds only).
+/// The workflow grants location permission, sets the simulator's location to the demo search center (Ueno Park)
+/// and fixes the status bar before this runs. Each screenshot is kept as an attachment of the result bundle
+final class ScreenshotTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    func testTakeScreenshots() {
+        continueAfterFailure = false
+        app.launchArguments = ["-WherebookDemoData", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launch()
+
+        // 1. By time: yesterday's walk, with the slider moved to the early afternoon
+        XCTAssertTrue(app.buttons["時間から"].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
+        let slider = app.sliders.firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 15), "スライダーが出ない（デモの記録が読み込まれていない）")
+        slider.adjust(toNormalizedSliderPosition: 0.6)
+        waitForMap()
+        snapshot("01-by-time")
+
+        // 2. By map: the times spent around Ueno Park
+        app.buttons["地図から"].firstMatch.tap()
+        let search = app.buttons["この場所にいた日時を探す"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        waitForMap()
+        search.tap()
+        sleep(2)
+        snapshot("02-by-map")
+
+        // 3. Settings: the recording detail and the permission
+        app.buttons["時間から"].firstMatch.tap()
+        app.buttons["設定"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["通った道まで"].firstMatch.waitForExistence(timeout: 15))
+        sleep(1)
+        snapshot("03-settings")
+
+        // 4. The number of records per day
+        open("1日ごとの記録数を見る")
+        sleep(1)
+        snapshot("04-daily-counts")
+        goBack()
+
+        // 5. The Google Drive backup settings
+        open("Google Drive へ自動でバックアップ")
+        sleep(1)
+        snapshot("05-backup")
+    }
+
+    /// Give the map tiles time to load
+    private func waitForMap() {
+        sleep(8)
+    }
+
+    private func open(_ label: String) {
+        let link = app.buttons[label].firstMatch
+        var tries = 0
+        while !link.isHittable && tries < 5 {
+            app.swipeUp()
+            tries += 1
+        }
+        XCTAssertTrue(link.isHittable, "「\(label)」が見つからない")
+        link.tap()
+    }
+
+    private func goBack() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(1)
+    }
+
+    private func snapshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

@@ -1,6 +1,9 @@
 name: Wherebook
 options:
   bundleIdPrefix: tech.web-apps.wherebook
+  # The UI is Japanese only. This makes the development region (CFBundleDevelopmentRegion) Japanese, so the system's own
+  # strings in the app (the back button, date pickers) and the App Store language list are Japanese
+  developmentLanguage: ja
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -87,6 +90,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.LocationLogAppUITests
         GENERATE_INFOPLIST_FILE: YES
+  # Takes the App Store screenshots with made-up records (.github/workflows/screenshots.yml; run by hand only)
+  ScreenshotUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/Screenshots
+    dependencies:
+      - target: LocationLogApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.ScreenshotUITests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   # Schemes for App Store export (used by the archive step in .github/workflows/testflight.yml) and the build check. Built in Release
   Wherebook:
@@ -115,3 +130,14 @@ schemes:
     test:
       targets:
         - LocationLogAppUITests
+
+  # App Store screenshots (Debug build of Wherebook launched with -WherebookDemoData)
+  Screenshots:
+    build:
+      targets:
+        LocationLogApp: all
+        ScreenshotUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - ScreenshotUITests

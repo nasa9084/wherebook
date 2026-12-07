@@ -1,0 +1,35 @@
+name: Screenshots
+
+# Takes the App Store screenshots with made-up records. Run by hand only; the images are in the "screenshots" artifact
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  screenshots:
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Xcode and generate the project
+        run: .github/scripts/setup-xcode.sh
+
+      - name: Take the screenshots
+        run: .github/scripts/take-screenshots.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots
+          path: build/screenshots/*.png
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: screenshots-result
+          path: build/*.xcresult
