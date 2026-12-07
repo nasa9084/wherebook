@@ -8,7 +8,13 @@ final class ScreenshotTests: XCTestCase {
 
     func testTakeScreenshots() {
         continueAfterFailure = false
-        app.launchArguments = ["-WherebookDemoData", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        let arguments = ["-WherebookDemoData", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        // First launch: build the made-up records along Apple Maps' walking routes; the app quits when done
+        app.launchArguments = arguments + ["-WherebookDemoGenerate"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 180), "デモの記録づくりが終わらない")
+        // Second launch: take the screenshots
+        app.launchArguments = arguments
         app.launch()
 
         // 1. By time: yesterday's walk, with the slider moved to the early afternoon
