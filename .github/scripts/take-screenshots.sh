@@ -72,4 +72,5 @@ jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @t
 for f in build/screenshots/*.png; do
   echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ { printf "%s ", $2 }')"
 done
-[ -n "$(ls build/screenshots)" ] || { echo "::error::No screenshots were taken"; exit 1; }
+count=$(ls build/screenshots | wc -l | tr -d ' ')
+[ "$count" -eq 5 ] || { echo "::error::$count of 5 screenshots were taken (see the test log above)"; exit 1; }

@@ -12,7 +12,7 @@ final class ScreenshotTests: XCTestCase {
         // First launch: build the made-up records along Apple Maps' walking routes; the app quits when done
         app.launchArguments = arguments + ["-WherebookDemoGenerate"]
         app.launch()
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 180), "デモの記録づくりが終わらない")
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 300), "デモの記録づくりが終わらない")
         // Second launch: take the screenshots
         app.launchArguments = arguments
         app.launch()
@@ -34,9 +34,13 @@ final class ScreenshotTests: XCTestCase {
         sleep(2)
         snapshot("02-by-map")
 
-        // 3. Settings: the recording detail and the permission
-        app.buttons["時間から"].firstMatch.tap()
-        app.buttons["設定"].firstMatch.tap()
+        // 3. Settings: the recording detail and the permission.
+        // Start again first: with the by-map screen's map loaded, UI queries timed out on iPhone Duo
+        app.terminate()
+        app.launch()
+        let settings = app.buttons["設定"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 30), "設定ボタンが出ない")
+        settings.tap()
         XCTAssertTrue(
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "約 20 m おきに")).firstMatch
                 .waitForExistence(timeout: 15),
