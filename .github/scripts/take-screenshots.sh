@@ -53,7 +53,9 @@ app=$(find build/DerivedData/Build/Products/Debug-iphonesimulator -maxdepth 1 -n
 xcrun simctl install "$UDID" "$app"
 xcrun simctl privacy "$UDID" grant location-always "$BUNDLE_ID"
 
-xcodebuild test-without-building "${destination[@]}" -resultBundlePath build/screenshots.xcresult 2>&1 \
+# The simulator sometimes fails to launch the app ("did not return a process handle"); run the test again once then
+xcodebuild test-without-building "${destination[@]}" -retry-tests-on-failure -test-iterations 2 \
+  -resultBundlePath build/screenshots.xcresult 2>&1 \
   | grep -E "Test (Case|Suite)|error|XCTAssert" || true
 
 rm -rf build/attachments build/screenshots
