@@ -1,8 +1,15 @@
 name: Screenshots
 
-# Takes the App Store screenshots with made-up records. Run by hand only; the images are in the "screenshots" artifact
+# Takes the App Store screenshots with made-up records; the images are in the "screenshots" artifact.
+# Runs by hand, and on PRs that change the screenshot setup itself
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - Tests/Screenshots/**
+      - Sources/Wherebook/DemoData.swift
+      - .github/scripts/take-screenshots.sh
+      - .github/workflows/screenshots.yml
 
 permissions: {}
 
