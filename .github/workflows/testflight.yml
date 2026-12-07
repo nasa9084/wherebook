@@ -10,7 +10,7 @@ name: Upload to TestFlight (Wherebook)
 #       ASC_ISSUER_ID   Issuer ID shown on the same page
 #       ASC_KEY_P8      Contents of the downloaded AuthKey_XXXXXXXXXX.p8 (all lines)
 #   - The app record for Wherebook exists in App Store Connect
-# See "Uploading to TestFlight" in docs/app-store-readiness.md for details
+# See docs/release.md for details
 
 on:
   workflow_dispatch:

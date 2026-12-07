@@ -8,6 +8,7 @@ There is no Mac, so tests run only on GitHub Actions (`.github/workflows/test.ym
 | --- | --- | --- |
 | `AppUnitTests` | The app's logic (searching, backup, and storage of location records; the offline parts of Google sign-in and the Drive backup) | `AppTestHost` |
 | `LocationLogAppUITests` | Wherebook launches and shows its screen, and asks for no location permission on launch or when opening Settings | `LocationLogApp` (the same target that is distributed) |
+| `ScreenshotUITests` | Not a test: takes the App Store screenshots (see below). Not in any suite | `LocationLogApp` (Debug) |
 
 - `AppTestHost` is a plain app that contains the app's logic (no App Group, same as Wherebook). It has no screen and does not start recording
 - It is for tests only and is not part of the distributed app. Its Bundle IDs are `tech.web-apps.wherebook.tests.*` (used only on the simulator)
@@ -57,3 +58,18 @@ gh workflow run test.yml --ref <branch> -f suites="unit app-launch"
 - New test classes are picked up by the existing suites automatically
 - New files placed in a folder listed in `project.yml` join that target
 - When adding a test hook to production code, make sure it changes nothing unless a test sets it
+
+## App Store screenshots
+
+`.github/workflows/screenshots.yml` takes the App Store screenshots: Actions → Screenshots → Run workflow (it also runs on PRs that change the screenshot setup). Each matrix job uploads five images (`01-by-time`, `02-by-map`, `03-settings`, `04-daily-counts`, `05-backup`):
+
+| Artifact | Simulator | Size | App Store Connect slot |
+| --- | --- | --- | --- |
+| `screenshots-medium` | iPhone … Pro | 1206 × 2622 | iPhone with Dynamic Island (medium display), the required one |
+| `screenshots-large` | iPhone … Pro Max | 1320 × 2868 | iPhone with Dynamic Island (large display) |
+| `screenshots-duo` | iPhone Duo | 1398 × 2034 | iPhone Duo, outer display |
+
+- The records are made up (`Sources/Wherebook/DemoData.swift`, compiled into Debug builds only). Launching with `-WherebookDemoData` replaces the records and a few settings, opens the by-time screen on the demo day, and stops recording (so the simulator's own location is not added). The demo lists only the places of each walk around central Tokyo; the paths between them come from Apple Maps' walking directions, looked up on a first launch with `-WherebookDemoGenerate` that saves the records and quits
+- `Tests/Screenshots/ScreenshotTests.swift` launches twice (generate, then take the screenshots) and keeps each screenshot as an attachment. `.github/scripts/take-screenshots.sh` picks the simulator (general iOS runtimes first, then device-specific ones such as iPhone Duo's), fixes the status bar at 9:41, sets the location to Ueno Park, grants "Always", runs the test (retrying once if the app fails to launch), and exports the attachments. It fails unless all five images were taken
+- The iPhone Duo simulator boots folded and cannot be unfolded from the command line or XCTest, so its inner display (2007 × 2853) is not captured
+
