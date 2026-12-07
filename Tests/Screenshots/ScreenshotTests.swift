@@ -78,10 +78,13 @@ final class ScreenshotTests: XCTestCase {
         sleep(1)
     }
 
+    /// One image per display (iPhone Duo has two: the second is saved as "<name>-screen2")
     private func snapshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        for (index, screen) in XCUIScreen.screens.enumerated() {
+            let attachment = XCTAttachment(screenshot: screen.screenshot())
+            attachment.name = index == 0 ? name : "\(name)-screen\(index + 1)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
     }
 }

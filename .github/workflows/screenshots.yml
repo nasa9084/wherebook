@@ -28,6 +28,9 @@ jobs:
           # "iPhone with Dynamic Island (large display)" (1320 x 2868 on the 17 Pro Max)
           - display: large
             device: "Pro Max$"
+          # iPhone Duo (1398 x 2034 outer and 2007 x 2853 inner display; optional until 2027-04)
+          - display: duo
+            device: "Duo$"
     permissions:
       contents: read
     timeout-minutes: 60

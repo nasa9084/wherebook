@@ -1,7 +1,7 @@
 #!/bin/bash
 # Take the App Store screenshots on an iPhone simulator with made-up records (Tests/Screenshots).
 # Argument: which iPhone, as a regular expression on the simulator's name ("Pro Max$" for the large display,
-# "Pro$" for the medium display, the one App Store Connect requires).
+# "Pro$" for the medium display, the one App Store Connect requires, "Duo$" for iPhone Duo).
 # Output: build/screenshots/*.png (named after the attachments, e.g. 01-by-time.png)
 set -euo pipefail
 
@@ -10,19 +10,30 @@ BUNDLE_ID=tech.web-apps.wherebook
 # Ueno Park (DemoData.searchCenter)
 LOCATION=35.7148,139.7731
 
-# The newest general iOS runtime (not a device-specific one such as "...iOS-27-2-iPhone19-4"), and on it an iPhone matching the pattern
+# The newest iOS runtime on which an iPhone matching the pattern exists or can be created. General runtimes
+# (such as "...iOS-27-2") come first; a device-specific one (such as "...iOS-27-2-iPhone19-4") is used only when
+# no general runtime supports the device (as for iPhone Duo)
 runtimes=$(xcrun simctl list runtimes available -j)
-runtime=$(echo "$runtimes" | jq -r '[.runtimes[] | select(.platform == "iOS" and (.identifier | test("iOS-[0-9]+-[0-9]+$")))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
-echo "Runtime: $runtime"
-UDID=$(xcrun simctl list devices available -j | jq -r --arg rt "$runtime" --arg p "$DEVICE_PATTERN" '.devices[$rt] // [] | map(select(.name | test("^iPhone.* " + $p))) | last | .udid // empty')
-if [ -z "$UDID" ]; then
-  # Only device types this runtime supports
+devices=$(xcrun simctl list devices available -j)
+candidates=$(echo "$runtimes" | jq -r '[.runtimes[] | select(.platform == "iOS")]
+  | sort_by([(.identifier | test("iOS-[0-9]+-[0-9]+$") | not), (.version | split(".") | map(-tonumber))]) | .[].identifier')
+UDID=""
+for runtime in $candidates; do
+  UDID=$(echo "$devices" | jq -r --arg rt "$runtime" --arg p "$DEVICE_PATTERN" '.devices[$rt] // [] | map(select(.name | test("^iPhone.* " + $p))) | last | .udid // empty')
+  if [ -n "$UDID" ]; then echo "Runtime: $runtime (existing simulator)"; break; fi
   devicetype=$(echo "$runtimes" | jq -r --arg rt "$runtime" --arg p "$DEVICE_PATTERN" '.runtimes[] | select(.identifier == $rt) | .supportedDeviceTypes
     | map(select(.name | test("^iPhone.* " + $p))) | last | .identifier // empty')
-  echo "Creating a simulator: $devicetype"
-  [ -n "$devicetype" ] || { echo "::error::No iPhone matching \"$DEVICE_PATTERN\" for $runtime"; echo "$runtimes" | jq -r '.runtimes[] | select(.identifier == "'"$runtime"'") | .supportedDeviceTypes[].name'; exit 1; }
-  UDID=$(xcrun simctl create "Screenshots" "$devicetype" "$runtime")
-fi
+  if [ -n "$devicetype" ]; then
+    echo "Runtime: $runtime, creating a simulator: $devicetype"
+    UDID=$(xcrun simctl create "Screenshots" "$devicetype" "$runtime")
+    break
+  fi
+done
+[ -n "$UDID" ] || {
+  echo "::error::No iPhone matching \"$DEVICE_PATTERN\" on any runtime"
+  echo "$runtimes" | jq -r '.runtimes[] | select(.platform == "iOS") | .identifier + ": " + ([.supportedDeviceTypes[].name] | join(", "))'
+  exit 1
+}
 xcrun simctl list devices | grep "$UDID"
 
 destination=(-project Wherebook.xcodeproj -scheme Screenshots -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData)
@@ -54,7 +65,7 @@ jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @t
       # Only the screenshots this test named (such as "01-by-time"), not Xcode's own attachments
       base="${name%%_*}"
       base="${base%.png}"
-      if [[ "$base" =~ ^[0-9][0-9]-[a-z-]+$ ]]; then cp "build/attachments/$file" "build/screenshots/$base.png"; fi
+      if [[ "$base" =~ ^[0-9][0-9]-[a-z0-9-]+$ ]]; then cp "build/attachments/$file" "build/screenshots/$base.png"; fi
     done
 for f in build/screenshots/*.png; do
   echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ { printf "%s ", $2 }')"
