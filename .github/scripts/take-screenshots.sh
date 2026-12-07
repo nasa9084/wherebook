@@ -8,10 +8,16 @@ BUNDLE_ID=tech.web-apps.wherebook
 LOCATION=35.7148,139.7731
 
 # The newest iOS runtime, and on it a "Pro Max" iPhone (the 6.9-inch display App Store Connect requires)
-runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+runtimes=$(xcrun simctl list runtimes available -j)
+runtime=$(echo "$runtimes" | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+echo "Runtime: $runtime"
 UDID=$(xcrun simctl list devices available -j | jq -r --arg rt "$runtime" '.devices[$rt] // [] | map(select(.name | test("Pro Max"))) | last | .udid // empty')
 if [ -z "$UDID" ]; then
-  devicetype=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("^iPhone.*Pro Max$"))] | last | .identifier')
+  # Only device types this runtime supports
+  devicetype=$(echo "$runtimes" | jq -r --arg rt "$runtime" '.runtimes[] | select(.identifier == $rt) | .supportedDeviceTypes
+    | map(select(.name | test("^iPhone.*Pro Max$"))) | last | .identifier // empty')
+  echo "Creating a simulator: $devicetype"
+  [ -n "$devicetype" ] || { echo "::error::No Pro Max iPhone for $runtime"; echo "$runtimes" | jq -r '.runtimes[] | select(.identifier == "'"$runtime"'") | .supportedDeviceTypes[].name'; exit 1; }
   UDID=$(xcrun simctl create "Screenshots" "$devicetype" "$runtime")
 fi
 xcrun simctl list devices | grep "$UDID"
