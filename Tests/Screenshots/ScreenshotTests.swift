@@ -73,18 +73,25 @@ final class ScreenshotTests: XCTestCase {
         link.tap()
     }
 
+    /// The system back button. On the iPhone Duo outer display it sits beside the status area, not in a navigation bar
     private func goBack() {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let inBar = app.navigationBars.buttons.firstMatch
+        if inBar.exists {
+            inBar.tap()
+        } else {
+            let back = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier == %@", ["戻る", "Back"], "BackButton")).firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5), "戻るボタンが見つからない")
+            back.tap()
+        }
         sleep(1)
     }
 
-    /// One image per display (iPhone Duo has two: the second is saved as "<name>-screen2")
+    /// The main display only. The iPhone Duo simulator boots folded, and there is no way to unfold it from the
+    /// command line or XCTest, so only its outer display can be captured (the inner one is black)
     private func snapshot(_ name: String) {
-        for (index, screen) in XCUIScreen.screens.enumerated() {
-            let attachment = XCTAttachment(screenshot: screen.screenshot())
-            attachment.name = index == 0 ? name : "\(name)-screen\(index + 1)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

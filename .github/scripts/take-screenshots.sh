@@ -65,7 +65,7 @@ jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @t
       # Only the screenshots this test named (such as "01-by-time"), not Xcode's own attachments
       base="${name%%_*}"
       base="${base%.png}"
-      if [[ "$base" =~ ^[0-9][0-9]-[a-z0-9-]+$ ]]; then cp "build/attachments/$file" "build/screenshots/$base.png"; fi
+      if [[ "$base" =~ ^[0-9][0-9]-[a-z-]+$ ]]; then cp "build/attachments/$file" "build/screenshots/$base.png"; fi
     done
 for f in build/screenshots/*.png; do
   echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ { printf "%s ", $2 }')"
