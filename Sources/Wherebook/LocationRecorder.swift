@@ -145,6 +145,10 @@ final class LocationRecorder: NSObject, ObservableObject {
     }
 
     private func record(_ location: CLLocation) {
+        #if DEBUG
+        // Screenshots: keep only the made-up records (the simulator's own location would show up as today's points)
+        if DemoData.isActive { return }
+        #endif
         // Discard points whose error is too large and points that are too old
         let maxAccuracy: Double = mode == .detailed ? 100 : 3000
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= maxAccuracy,

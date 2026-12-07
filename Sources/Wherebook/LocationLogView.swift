@@ -9,9 +9,17 @@ struct LocationLogView: View {
     }
 
     @State private var tab: Tab = .time
-    @State private var start = Calendar.current.startOfDay(for: Date())
-    @State private var end = Date()
+    @State private var start = Self.initialRange.start
+    @State private var end = Self.initialRange.end
     @State private var showsSettings = false
+
+    /// Today so far; for the screenshots, the demo day
+    private static var initialRange: (start: Date, end: Date) {
+        #if DEBUG
+        if DemoData.isActive { return DemoData.shownRange }
+        #endif
+        return (Calendar.current.startOfDay(for: Date()), Date())
+    }
 
     var body: some View {
         NavigationStack {

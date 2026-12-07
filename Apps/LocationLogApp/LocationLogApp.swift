@@ -6,6 +6,10 @@ struct LocationLogApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        // Made-up records for the App Store screenshots (only with the launch argument; never in Release)
+        DemoData.install()
+        #endif
         // Must be registered before launching finishes
         CloudBackupService.registerBackgroundTask()
         // Resume location recording. This path is also taken when iOS launches the app in the background for a location notification

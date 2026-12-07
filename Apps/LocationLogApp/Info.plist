@@ -4,9 +4,9 @@
 <dict>
 	<!-- Wherebook. Records location points even while the app is closed. Stays are not recorded -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>通った場所の記録を、あとから調べられるようにします。記録はこの iPhone の中に保存します（Google Drive へのバックアップは、設定で選んだときだけ）。</string>
+	<string>通った場所を記録するために使います。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>アプリを閉じている間も、通った場所を記録します。記録はこの iPhone の中に保存します（Google Drive へのバックアップは、設定で選んだときだけ）。</string>
+	<string>アプリを閉じている間も記録を継続するために使います。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
