@@ -24,7 +24,7 @@ body {
   padding: 2rem 1.25rem 4rem;
   background: var(--bg);
   color: var(--fg);
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+  font-family: "LINE Seed JP", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
   line-height: 1.8;
 }
 main { max-width: 44rem; margin: 0 auto; }

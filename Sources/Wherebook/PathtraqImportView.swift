@@ -23,7 +23,7 @@ struct PathtraqImportView: View {
                 }
                 if let message {
                     Text(message)
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .foregroundStyle(.secondary)
                 }
             } footer: {

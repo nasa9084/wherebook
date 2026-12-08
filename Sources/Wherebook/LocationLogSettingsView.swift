@@ -52,7 +52,7 @@ struct LocationLogSettingsView: View {
                 LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
                 if let status = LocationStore.shared.openStatusText {
                     Text(status)
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .foregroundStyle(.secondary)
                 }
                 if let oldestDate {
@@ -87,7 +87,7 @@ struct LocationLogSettingsView: View {
                 }
                 if let backupMessage {
                     Text(backupMessage)
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .foregroundStyle(.secondary)
                 }
             } header: {
@@ -111,6 +111,9 @@ struct LocationLogSettingsView: View {
                 Link("プライバシーポリシー", destination: URL(string: "https://privacy.web-apps.tech/#wherebook")!)
                 Link("サポート・お問い合わせ", destination: URL(string: "https://wherebook.web-apps.tech/")!)
                 LabeledContent("バージョン", value: appVersion)
+                NavigationLink("フォントのライセンス") {
+                    FontLicenseView()
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -232,7 +235,7 @@ struct LocationPointListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocationQueries.preciseText(point.timestamp))
                 Text("誤差 約\(LocationQueries.safeInt(point.accuracy)) m・\(point.recordedInBackground ? "アプリを閉じている間に記録" : "アプリを開いている間に記録")")
-                    .font(.footnote)
+                    .font(.lineSeed(.footnote))
                     .foregroundStyle(.secondary)
             }
         }

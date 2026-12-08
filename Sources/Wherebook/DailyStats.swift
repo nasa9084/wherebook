@@ -114,7 +114,7 @@ struct DailyCountListView: View {
                                 .monospacedDigit()
                         }
                         Text(detail(for: count))
-                            .font(.footnote)
+                            .font(.lineSeed(.footnote))
                             .foregroundStyle(.secondary)
                     }
                 }

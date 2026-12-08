@@ -207,7 +207,7 @@ struct CloudBackupSettingsView: View {
                 }
                 if let accountMessage {
                     Text(accountMessage)
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .foregroundStyle(.secondary)
                 }
             } header: {
@@ -269,7 +269,7 @@ struct CloudBackupSettingsView: View {
             Section("状態") {
                 if settings.isEnabled, !auth.isSignedIn {
                     Text("Google でログインすると、自動バックアップが始まります。")
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .foregroundStyle(.orange)
                 }
                 LabeledContent("最後に送った日時", value: settings.lastSuccess.map(LocationQueries.dateTimeText) ?? "まだありません")
@@ -278,7 +278,7 @@ struct CloudBackupSettingsView: View {
                 }
                 if let lastError = settings.lastError {
                     Text(lastError)
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .foregroundStyle(.red)
                 }
             }

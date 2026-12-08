@@ -95,7 +95,7 @@ struct TimelineSearchView: View {
                     Text("\(result.pointCount)点")
                         .foregroundStyle(.secondary)
                 }
-                .font(.footnote)
+                .font(.lineSeed(.footnote))
                 scrubber
             }
             .padding(.horizontal)
@@ -125,7 +125,7 @@ struct TimelineSearchView: View {
             .overlay(alignment: .top) {
                 if result.pointCount == 0 {
                     Text("この期間の記録はありません")
-                        .font(.footnote)
+                        .font(.lineSeed(.footnote))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(.regularMaterial, in: Capsule())
@@ -163,7 +163,7 @@ struct TimelineSearchView: View {
                     }
                     Spacer()
                 }
-                .font(.footnote)
+                .font(.lineSeed(.footnote))
                 .foregroundStyle(.secondary)
             }
         }
@@ -269,7 +269,7 @@ struct PlaceSearchView: View {
                                 Text(LocationQueries.dateText(interval.start))
                                     .foregroundStyle(Color.primary)
                                 Text(detail(interval))
-                                    .font(.footnote)
+                                    .font(.lineSeed(.footnote))
                                     .foregroundStyle(.secondary)
                             }
                         }
