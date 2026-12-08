@@ -53,6 +53,5 @@ final class LocationLogAppUITests: XCTestCase {
             "設定の画面で「記録しない」が選ばれていない"
         )
         assertNoPermissionDialog("設定を開いたとき")
-        app.terminate()
     }
 }

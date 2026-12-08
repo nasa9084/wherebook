@@ -20,11 +20,13 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testEnglishFormatsAndPlurals() throws {
+        // Format with English plural rules (the tests run in Japanese, which has no singular)
+        let en = Locale(identifier: "en_US")
         let points = try english("%lld点")
-        XCTAssertEqual(String.localizedStringWithFormat(points, 1), "1 point")
-        XCTAssertEqual(String.localizedStringWithFormat(points, 25), "25 points")
-        XCTAssertEqual(String.localizedStringWithFormat(try english("%lld時間%lld分"), 1, 30), "1 hr 30 min")
-        XCTAssertEqual(String.localizedStringWithFormat(try english("%@〜%@"), "9:12", "12:40"), "9:12–12:40")
+        XCTAssertEqual(String(format: points, locale: en, 1), "1 point")
+        XCTAssertEqual(String(format: points, locale: en, 25), "25 points")
+        XCTAssertEqual(String(format: try english("%lld時間%lld分"), locale: en, 1, 30), "1 hr 30 min")
+        XCTAssertEqual(String(format: try english("%@〜%@"), locale: en, "9:12", "12:40"), "9:12–12:40")
     }
 
     func testBothLanguagesAreBuilt() {
