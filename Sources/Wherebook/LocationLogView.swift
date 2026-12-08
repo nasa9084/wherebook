@@ -117,6 +117,11 @@ struct TimelineSearchView: View {
                     }
                 }
             }
+            .mapControls {
+                // The standard "show my location" button, as in other map apps
+                MapUserLocationButton()
+                MapCompass()
+            }
             .overlay(alignment: .top) {
                 if result.pointCount == 0 {
                     Text("この期間の記録はありません")
@@ -203,6 +208,11 @@ struct PlaceSearchView: View {
             // and freeze
             Map(position: $position) {
                 UserAnnotation()
+            }
+            .mapControls {
+                // The standard "show my location" button, as in other map apps
+                MapUserLocationButton()
+                MapCompass()
             }
             .onMapCameraChange(frequency: .onEnd) { context in
                 center = context.region.center
