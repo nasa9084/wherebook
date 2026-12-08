@@ -61,11 +61,11 @@ final class LocationStore {
     private var context: ModelContext { container.mainContext }
     /// Where the record file is (for checking on the settings screen; returns only the kind of location)
     var storeLocationText: String {
-        guard let configuration = container.configurations.first else { return "不明" }
+        guard let configuration = container.configurations.first else { return String(localized: "不明") }
         if configuration.isStoredInMemoryOnly || configuration.url.path == "/dev/null" {
-            return "メモリの中だけ"
+            return String(localized: "メモリの中だけ")
         }
-        return "アプリの中"
+        return String(localized: "アプリの中")
     }
 
     /// An explanation when the store could not be opened (shown on the settings screen). nil if there is no problem

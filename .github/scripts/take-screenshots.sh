@@ -2,10 +2,13 @@
 # Take the App Store screenshots on an iPhone simulator with made-up records (Tests/Screenshots).
 # Argument: which iPhone, as a regular expression on the simulator's name ("Pro Max$" for the large display,
 # "Pro$" for the medium display, the one App Store Connect requires, "Duo$" for iPhone Duo).
+# Second argument: the language of the app in the screenshots, ja (default) or en.
 # Output: build/screenshots/*.png (named after the attachments, e.g. 01-by-time.png)
 set -euo pipefail
 
 DEVICE_PATTERN="${1:?Pass a pattern for the simulator name, such as "Pro Max$"}"
+# Passed to the test as SCREENSHOT_LANGUAGE (xcodebuild hands TEST_RUNNER_-prefixed variables to the test runner)
+export TEST_RUNNER_SCREENSHOT_LANGUAGE="${2:-ja}"
 BUNDLE_ID=tech.web-apps.wherebook
 # Ueno Park (DemoData.searchCenter)
 LOCATION=35.7148,139.7731
@@ -56,7 +59,26 @@ xcrun simctl privacy "$UDID" grant location-always "$BUNDLE_ID"
 # The simulator sometimes fails to launch the app ("did not return a process handle"); run the test again once then
 xcodebuild test-without-building "${destination[@]}" -retry-tests-on-failure -test-iterations 2 \
   -resultBundlePath build/screenshots.xcresult 2>&1 \
-  | grep -E "Test (Case|Suite)|error|XCTAssert" || true
+  | grep -E "Test (Case|Suite)|error|XCTAssert|^\[screen\]" || true
+
+# Crash reports of the app during the test, if any (the simulator's apps report to the Mac's DiagnosticReports)
+for report in $(find ~/Library/Logs/DiagnosticReports -name 'LocationLogApp*' -newer build/screenshots-build.xcresult 2>/dev/null); do
+  echo "::group::Crash report: $report"
+  python3 - "$report" <<'PY' || head -c 6000 "$report"
+import json, sys
+text = open(sys.argv[1]).read()
+header, _, body = text.partition("\n")
+report = json.loads(body)
+print(json.dumps(report.get("exception"), indent=1), report.get("termination"), sep="\n")
+for thread in report.get("threads", []):
+    if thread.get("triggered"):
+        images = report.get("usedImages", [])
+        for frame in thread.get("frames", [])[:25]:
+            image = images[frame.get("imageIndex", 0)].get("name", "?") if images else "?"
+            print(image, frame.get("symbol", "?"), frame.get("sourceFile", ""), frame.get("sourceLine", ""))
+PY
+  echo "::endgroup::"
+done
 
 rm -rf build/attachments build/screenshots
 mkdir -p build/screenshots

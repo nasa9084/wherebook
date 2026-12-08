@@ -1,9 +1,10 @@
 name: Wherebook
 options:
   bundleIdPrefix: tech.web-apps.wherebook
-  # The UI is Japanese only. This makes the development region (CFBundleDevelopmentRegion) Japanese, so the system's own
-  # strings in the app (the back button, date pickers) and the App Store language list are Japanese
-  developmentLanguage: ja
+  # The UI is in English and Japanese (Sources/Wherebook/Localizable.xcstrings, whose keys are the Japanese text, and
+  # Apps/LocationLogApp/*.lproj/InfoPlist.strings). The development region (CFBundleDevelopmentRegion) is English, so
+  # a device set to a language the app does not have (German, French, ...) shows English rather than Japanese
+  developmentLanguage: en
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -38,7 +39,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # Explanation of the location permission, and background location recording
         INFOPLIST_FILE: Apps/LocationLogApp/Info.plist
-        # The home-screen name is "Wherebook" in every language (no localized InfoPlist.strings)
+        # The home-screen name is "Wherebook" in every language (InfoPlist.strings does not override it)
         INFOPLIST_KEY_CFBundleDisplayName: Wherebook
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
@@ -118,6 +119,9 @@ schemes:
         AppTestHost: all
         AppUnitTests: [test]
     test:
+      # Run in Japanese, the language the expected display strings are written in
+      language: ja
+      region: JP
       targets:
         - AppUnitTests
 

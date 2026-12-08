@@ -15,8 +15,8 @@ struct GoogleDriveClient {
 
         var errorDescription: String? {
             switch self {
-            case .http(let status, let message): "Google Drive がエラーを返しました（\(status) \(message)）。"
-            case .badResponse: "Google Drive からの応答を読めませんでした。"
+            case .http(let status, let message): String(localized: "Google Drive がエラーを返しました（\(status) \(message)）。")
+            case .badResponse: String(localized: "Google Drive からの応答を読めませんでした。")
             }
         }
     }

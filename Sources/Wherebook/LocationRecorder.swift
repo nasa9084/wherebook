@@ -16,17 +16,17 @@ final class LocationRecorder: NSObject, ObservableObject {
 
         var title: String {
             switch self {
-            case .off: "記録しない"
-            case .coarse: "移動のあらまし"
-            case .detailed: "通った道まで"
+            case .off: String(localized: "記録しない")
+            case .coarse: String(localized: "移動のあらまし")
+            case .detailed: String(localized: "通った道まで")
             }
         }
 
         var detail: String {
             switch self {
-            case .off: "位置を記録しません。"
-            case .coarse: "移動中に、数百 m〜数 km おきに記録します。バッテリー消費はごく小さいです。"
-            case .detailed: "移動中は約 20 m おきに GPS で記録します。止まっている間の GPS の休止と、動き出したときの再開は iOS に任せます。バッテリー消費は大きめです。"
+            case .off: String(localized: "位置を記録しません。")
+            case .coarse: String(localized: "移動中に、数百 m〜数 km おきに記録します。バッテリー消費はごく小さいです。")
+            case .detailed: String(localized: "移動中は約 20 m おきに GPS で記録します。止まっている間の GPS の休止と、動き出したときの再開は iOS に任せます。バッテリー消費は大きめです。")
             }
         }
     }
@@ -69,6 +69,11 @@ final class LocationRecorder: NSObject, ObservableObject {
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopUpdatingLocation()
         stopLiveUpdates()
+        #if DEBUG
+        // Screenshots: no location monitoring at all. With it, iOS relaunched the app in the background (without the demo
+        // arguments) after the demo-generating run quit, and the screenshot test then found that copy on screen
+        if DemoData.isActive { return }
+        #endif
         guard mode != .off, authorization == .authorizedAlways || authorization == .authorizedWhenInUse else {
             return
         }

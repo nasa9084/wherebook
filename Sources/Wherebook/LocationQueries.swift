@@ -110,9 +110,11 @@ enum LocationQueries {
     static func durationText(from start: Date, to end: Date) -> String {
         let minutes = safeInt(end.timeIntervalSince(start) / 60)
         if minutes < 60 {
-            return "\(minutes)分"
+            return String(localized: "\(minutes)分")
         }
-        return minutes % 60 == 0 ? "\(minutes / 60)時間" : "\(minutes / 60)時間\(minutes % 60)分"
+        return minutes % 60 == 0
+            ? String(localized: "\(minutes / 60)時間")
+            : String(localized: "\(minutes / 60)時間\(minutes % 60)分")
     }
 
     static func distanceText(_ meters: CLLocationDistance) -> String {
@@ -125,33 +127,18 @@ enum LocationQueries {
         return Int(min(max(value, 0), 1_000_000_000))
     }
 
-    private static let timeFormatter: DateFormatter = {
+    /// Date and time in the user's locale, from a template (Japanese: "12/8(火) 9:41", English: "Tue, 12/8, 9:41").
+    /// "j" is the locale's preferred hour (12- or 24-hour)
+    private static func formatter(_ template: String) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ja_JP")
-        formatter.dateFormat = "H:mm"
+        formatter.setLocalizedDateFormatFromTemplate(template)
         return formatter
-    }()
+    }
 
-    private static let dateTimeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ja_JP")
-        formatter.dateFormat = "M/d(E) H:mm"
-        return formatter
-    }()
-
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ja_JP")
-        formatter.dateFormat = "yyyy/M/d(E)"
-        return formatter
-    }()
-
-    private static let preciseFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ja_JP")
-        formatter.dateFormat = "M/d(E) H:mm:ss"
-        return formatter
-    }()
+    private static let timeFormatter = formatter("jmm")
+    private static let dateTimeFormatter = formatter("MdEjmm")
+    private static let dateFormatter = formatter("yMdE")
+    private static let preciseFormatter = formatter("MdEjmmss")
 
     static func preciseText(_ date: Date) -> String { preciseFormatter.string(from: date) }
     static func timeText(_ date: Date) -> String { timeFormatter.string(from: date) }
@@ -161,8 +148,9 @@ enum LocationQueries {
     /// "9:12〜12:40". When it crosses a date, the end also gets a date
     static func rangeText(from start: Date, to end: Date?, showsDate: Bool) -> String {
         let startText = showsDate ? dateTimeText(start) : timeText(start)
-        guard let end else { return "\(startText)〜" }
+        guard let end else { return String(localized: "\(startText)〜") }
         let isSameDay = Calendar.current.isDate(start, inSameDayAs: end)
-        return "\(startText)〜\(isSameDay ? timeText(end) : dateTimeText(end))"
+        let endText = isSameDay ? timeText(end) : dateTimeText(end)
+        return String(localized: "\(startText)〜\(endText)")
     }
 }

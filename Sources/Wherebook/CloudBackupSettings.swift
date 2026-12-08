@@ -13,9 +13,9 @@ struct CloudBackupSchedule: Equatable {
 
         var title: String {
             switch self {
-            case .daily: "毎日"
-            case .weekly: "毎週"
-            case .monthly: "毎月"
+            case .daily: String(localized: "毎日")
+            case .weekly: String(localized: "毎週")
+            case .monthly: String(localized: "毎月")
             }
         }
     }
@@ -196,7 +196,7 @@ struct CloudBackupSettingsView: View {
         Form {
             Section {
                 if auth.isSignedIn {
-                    LabeledContent("Google アカウント", value: "ログイン済み")
+                    LabeledContent("Google アカウント", value: String(localized: "ログイン済み"))
                     Button("ログアウト", role: .destructive) {
                         isConfirmingSignOut = true
                     }
@@ -218,7 +218,7 @@ struct CloudBackupSettingsView: View {
 
             Section {
                 Toggle("自動でバックアップする", isOn: $settings.isEnabled)
-                Button(service.isRunning ? "送っています…" : "今すぐバックアップ") {
+                Button(service.isRunning ? String(localized: "送っています…") : String(localized: "今すぐバックアップ")) {
                     Task { await service.run(manual: true) }
                 }
                 .disabled(!auth.isSignedIn || service.isRunning)
@@ -272,7 +272,7 @@ struct CloudBackupSettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
-                LabeledContent("最後に送った日時", value: settings.lastSuccess.map(LocationQueries.dateTimeText) ?? "まだありません")
+                LabeledContent("最後に送った日時", value: settings.lastSuccess.map(LocationQueries.dateTimeText) ?? String(localized: "まだありません"))
                 if settings.isEnabled, let next = settings.schedule.nextOccurrence(after: Date()) {
                     LabeledContent("次の予定", value: LocationQueries.dateTimeText(next))
                 }
@@ -330,12 +330,12 @@ struct CloudBackupSettingsView: View {
     }
 
     private var timingFooter: String {
-        var text = "iOS ではアプリを決まった時刻に起こせないので、指定した時刻を過ぎてから、アプリを開いたときや裏で起こされたときに送ります。"
+        var text = String(localized: "iOS ではアプリを決まった時刻に起こせないので、指定した時刻を過ぎてから、アプリを開いたときや裏で起こされたときに送ります。")
         if settings.schedule.frequency == .monthly {
-            text += "その月にない日付（31日など）を選ぶと、月末に送ります。"
+            text += String(localized: "その月にない日付（31日など）を選ぶと、月末に送ります。")
         }
         if settings.wifiOnly {
-            text += "Wi-Fi につながっていないときは、つながるまで待ちます。"
+            text += String(localized: "Wi-Fi につながっていないときは、つながるまで待ちます。")
         }
         return text
     }
@@ -354,7 +354,7 @@ struct CloudBackupSettingsView: View {
 
     private static func weekdayName(_ weekday: Int) -> String {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "ja_JP")
+        calendar.locale = .current
         return calendar.weekdaySymbols[weekday - 1]
     }
 }

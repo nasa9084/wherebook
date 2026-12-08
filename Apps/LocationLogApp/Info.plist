@@ -2,11 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Wherebook. Records location points even while the app is closed. Stays are not recorded -->
+	<!-- Wherebook. Records location points even while the app is closed. Stays are not recorded.
+	     The usage descriptions are localized in en.lproj and ja.lproj/InfoPlist.strings -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>通った場所を記録するために使います。</string>
+	<string>Used to record the places you pass through.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>アプリを閉じている間も記録を継続するために使います。</string>
+	<string>Used to keep recording while the app is closed.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
