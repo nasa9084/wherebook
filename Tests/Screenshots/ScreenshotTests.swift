@@ -49,7 +49,11 @@ final class ScreenshotTests: XCTestCase {
         // 1. By time: yesterday's walk, with the slider moved to the early afternoon
         XCTAssertTrue(app.buttons[labels.byTime].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
         let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.waitForExistence(timeout: 15), "スライダーが出ない（デモの記録が読み込まれていない）")
+        if !slider.waitForExistence(timeout: 15) {
+            // What is on the screen instead, for the log (take-screenshots.sh passes lines starting with "[screen]")
+            for line in app.debugDescription.split(separator: "\n") { print("[screen] \(line)") }
+        }
+        XCTAssertTrue(slider.exists, "スライダーが出ない（デモの記録が読み込まれていない）")
         slider.adjust(toNormalizedSliderPosition: 0.6)
         waitForMap()
         snapshot("01-by-time")

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Check that every Japanese string literal in the app has an English translation in Localizable.xcstrings.
 
-The catalog's keys are the Japanese text (its source language is Japanese), with interpolations as format
-specifiers (%lld, %@). A literal is matched to a key with both reduced to "{}" in place of each interpolation.
-Exits with 1 when a literal has no key, or a key has no English translation."""
+The catalog's keys are the Japanese text in the code, with interpolations as format specifiers (%lld, %@); each key
+lists both its English and its Japanese (the same as the key). A literal is matched to a key with both reduced to "{}"
+in place of each interpolation. Exits with 1 when a literal has no key, or a key lacks English or Japanese."""
 import glob
 import json
 import re
@@ -77,9 +77,12 @@ def main():
                             errors.append(f"{path}:{number}: not in {CATALOG}: \"{text}\"")
                     i = line.find('"', end)
     for key, entry in strings.items():
-        en = entry.get("localizations", {}).get("en")
-        if not en:
+        localizations = entry.get("localizations", {})
+        if not localizations.get("en"):
             errors.append(f"{CATALOG}: no English for \"{key}\"")
+        # Without Japanese listed, the build makes no ja.lproj and Japanese devices see English
+        if not localizations.get("ja"):
+            errors.append(f"{CATALOG}: no Japanese for \"{key}\" (give the key itself)")
     for key in strings:
         if JAPANESE.search(key) and key not in used:
             print(f"note: \"{key}\" is in the catalog but not found in the code (maybe unused)")

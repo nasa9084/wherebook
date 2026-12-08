@@ -75,8 +75,8 @@ gh workflow run test.yml --ref <branch> -f suites="unit app-launch"
 
 ## Languages
 
-The app is in English and Japanese. The strings are in `Sources/Wherebook/Localizable.xcstrings`, whose source language is Japanese: the keys are the Japanese text written in the code, and each has an English translation. The location usage descriptions are in `Apps/LocationLogApp/{en,ja}.lproj/InfoPlist.strings`. The development region is English, so a device in a language the app lacks shows English.
+The app is in English and Japanese. The strings are in `Sources/Wherebook/Localizable.xcstrings`. The keys are the Japanese text written in the code, and each key lists its English translation and its Japanese (the same text as the key; without it, the build makes no `ja.lproj` and Japanese devices see English). The location usage descriptions are in `Apps/LocationLogApp/{en,ja}.lproj/InfoPlist.strings`. The development region is English, so a device in a language the app lacks shows English.
 
-- A new Japanese string in the code needs its English translation in the catalog. The build workflow checks this (`.github/scripts/check-localization.py`). Text built with `String` (not a SwiftUI title) needs `String(localized:)`
+- A new Japanese string in the code needs its English translation and its Japanese in the catalog. The build workflow checks this (`.github/scripts/check-localization.py`). Text built with `String` (not a SwiftUI title) needs `String(localized:)`
 - The unit tests run in Japanese (the `Tests` scheme), so their expected display strings are Japanese; `LocalizationTests` reads the English strings from `en.lproj`
 - The launch test runs in Japanese, English, and German (which falls back to English)

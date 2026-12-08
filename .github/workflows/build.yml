@@ -89,9 +89,8 @@ jobs:
           # English is the development region, so devices in a language the app lacks show English
           expect "LocationLogApp CFBundleDevelopmentRegion" "$(get "$APP" CFBundleDevelopmentRegion)" en
           # The UI and the location usage descriptions in English and Japanese
-          # (Japanese is the catalog's source language: its keys are the Japanese text)
-          [ -f "$P/$APP/en.lproj/Localizable.strings" ] || { echo "::error::$APP has no en.lproj/Localizable.strings"; fail=1; }
           for lang in en ja; do
+            [ -f "$P/$APP/$lang.lproj/Localizable.strings" ] || { echo "::error::$APP has no $lang.lproj/Localizable.strings"; fail=1; }
             usage=$(/usr/libexec/PlistBuddy -c "Print :NSLocationAlwaysAndWhenInUseUsageDescription" "$P/$APP/$lang.lproj/InfoPlist.strings" 2>/dev/null)
             echo "$lang: $usage"
             [ -n "$usage" ] || { echo "::error::$APP has no $lang location usage description"; fail=1; }
