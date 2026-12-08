@@ -1,7 +1,7 @@
 name: Screenshots
 
-# Takes the App Store screenshots with made-up records; the images are in the "screenshots-medium" and
-# "screenshots-large" artifacts (App Store Connect requires the medium display set).
+# Takes the App Store screenshots with made-up records, in Japanese and English; the images are in the
+# "screenshots-<display>-<language>" artifacts, such as "screenshots-medium-en" (App Store Connect requires the medium display set).
 # Runs by hand, and on PRs that change the screenshot setup itself
 on:
   workflow_dispatch:
@@ -16,11 +16,13 @@ permissions: {}
 
 jobs:
   screenshots:
-    name: screenshots (${{ matrix.display }})
+    name: screenshots (${{ matrix.display }}, ${{ matrix.language }})
     runs-on: xcode-27
     strategy:
       fail-fast: false
       matrix:
+        language: [ja, en]
+        display: [medium, large, duo]
         include:
           # "iPhone with Dynamic Island (medium display)", the set App Store Connect requires (1206 x 2622 on the 17 Pro)
           - display: medium
@@ -46,15 +48,16 @@ jobs:
       - name: Take the screenshots
         env:
           DEVICE: ${{ matrix.device }}
-        run: .github/scripts/take-screenshots.sh "$DEVICE"
+          LANGUAGE: ${{ matrix.language }}
+        run: .github/scripts/take-screenshots.sh "$DEVICE" "$LANGUAGE"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: screenshots-${{ matrix.display }}
+          name: screenshots-${{ matrix.display }}-${{ matrix.language }}
           path: build/screenshots/*.png
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: screenshots-result-${{ matrix.display }}
+          name: screenshots-result-${{ matrix.display }}-${{ matrix.language }}
           path: build/*.xcresult

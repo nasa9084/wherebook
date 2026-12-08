@@ -48,7 +48,7 @@ struct LocationLogSettingsView: View {
             }
 
             Section("記録") {
-                LabeledContent("記録した点", value: "\(pointCount)件")
+                LabeledContent("記録した点", value: String(localized: "\(pointCount)件"))
                 LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
                 if let status = LocationStore.shared.openStatusText {
                     Text(status)
@@ -138,9 +138,9 @@ struct LocationLogSettingsView: View {
             switch result {
             case .success:
                 lastBackup = Date().timeIntervalSince1970
-                backupMessage = "書き出しました。"
+                backupMessage = String(localized: "書き出しました。")
             case .failure(let error):
-                backupMessage = "書き出せませんでした: \(error.localizedDescription)"
+                backupMessage = String(localized: "書き出せませんでした: \(error.localizedDescription)")
             }
             backupDocument = nil
         }
@@ -169,7 +169,7 @@ struct LocationLogSettingsView: View {
             backupDocument = LocationBackupDocument(data: try LocationStore.shared.makeBackup().fileData())
             isExporting = true
         } catch {
-            backupMessage = "書き出せませんでした: \(error.localizedDescription)"
+            backupMessage = String(localized: "書き出せませんでした: \(error.localizedDescription)")
         }
     }
 
@@ -193,23 +193,23 @@ struct LocationLogSettingsView: View {
                 added += try LocationStore.shared.merge(backup)
                 dropped += droppedHere
             }
-            backupMessage = "読み込みました（点 \(added)件を追加）。"
-                + (dropped > 0 ? "値がおかしい記録 \(dropped)件は読み込みませんでした。" : "")
+            backupMessage = String(localized: "読み込みました（点 \(added)件を追加）。")
+                + (dropped > 0 ? String(localized: "値がおかしい記録 \(dropped)件は読み込みませんでした。") : "")
             reloadCounts()
         } catch {
-            backupMessage = "読み込めませんでした: \(error.localizedDescription)"
+            backupMessage = String(localized: "読み込めませんでした: \(error.localizedDescription)")
             reloadCounts()
         }
     }
 
     private var authorizationText: String {
         switch recorder.authorization {
-        case .authorizedAlways: "常に"
-        case .authorizedWhenInUse: "使用中のみ"
-        case .denied: "許可しない"
-        case .restricted: "制限あり"
-        case .notDetermined: "未設定"
-        @unknown default: "不明"
+        case .authorizedAlways: String(localized: "常に")
+        case .authorizedWhenInUse: String(localized: "使用中のみ")
+        case .denied: String(localized: "許可しない")
+        case .restricted: String(localized: "制限あり")
+        case .notDetermined: String(localized: "未設定")
+        @unknown default: String(localized: "不明")
         }
     }
 
@@ -228,7 +228,9 @@ struct LocationPointListView: View {
         List(points) { point in
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocationQueries.preciseText(point.timestamp))
-                Text("誤差 約\(LocationQueries.safeInt(point.accuracy)) m・\(point.recordedInBackground ? "アプリを閉じている間に記録" : "アプリを開いている間に記録")")
+                Text(point.recordedInBackground
+                     ? "誤差 約\(LocationQueries.safeInt(point.accuracy)) m・アプリを閉じている間に記録"
+                     : "誤差 約\(LocationQueries.safeInt(point.accuracy)) m・アプリを開いている間に記録")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

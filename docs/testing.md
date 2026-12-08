@@ -61,15 +61,22 @@ gh workflow run test.yml --ref <branch> -f suites="unit app-launch"
 
 ## App Store screenshots
 
-`.github/workflows/screenshots.yml` takes the App Store screenshots: Actions → Screenshots → Run workflow (it also runs on PRs that change the screenshot setup). Each matrix job uploads five images (`01-by-time`, `02-by-map`, `03-settings`, `04-daily-counts`, `05-backup`):
+`.github/workflows/screenshots.yml` takes the App Store screenshots: Actions → Screenshots → Run workflow (it also runs on PRs that change the screenshot setup). Each matrix job (display × language) uploads five images (`01-by-time`, `02-by-map`, `03-settings`, `04-daily-counts`, `05-backup`) as `screenshots-<display>-<language>`, such as `screenshots-medium-en`. The language is `ja` or `en`:
 
-| Artifact | Simulator | Size | App Store Connect slot |
+| Display | Simulator | Size | App Store Connect slot |
 | --- | --- | --- | --- |
-| `screenshots-medium` | iPhone … Pro | 1206 × 2622 | iPhone with Dynamic Island (medium display), the required one |
-| `screenshots-large` | iPhone … Pro Max | 1320 × 2868 | iPhone with Dynamic Island (large display) |
-| `screenshots-duo` | iPhone Duo | 1398 × 2034 | iPhone Duo, outer display |
+| `medium` | iPhone … Pro | 1206 × 2622 | iPhone with Dynamic Island (medium display), the required one |
+| `large` | iPhone … Pro Max | 1320 × 2868 | iPhone with Dynamic Island (large display) |
+| `duo` | iPhone Duo | 1398 × 2034 | iPhone Duo, outer display |
 
 - The records are made up (`Sources/Wherebook/DemoData.swift`, compiled into Debug builds only). Launching with `-WherebookDemoData` replaces the records and a few settings, opens the by-time screen on the demo day, and stops recording (so the simulator's own location is not added). The demo lists only the places of each walk around central Tokyo; the paths between them come from Apple Maps' walking directions, looked up on a first launch with `-WherebookDemoGenerate` that saves the records and quits
-- `Tests/Screenshots/ScreenshotTests.swift` launches twice (generate, then take the screenshots) and keeps each screenshot as an attachment. `.github/scripts/take-screenshots.sh` picks the simulator (general iOS runtimes first, then device-specific ones such as iPhone Duo's), fixes the status bar at 9:41, sets the location to Ueno Park, grants "Always", runs the test (retrying once if the app fails to launch), and exports the attachments. It fails unless all five images were taken
+- `Tests/Screenshots/ScreenshotTests.swift` launches twice (generate, then take the screenshots) and keeps each screenshot as an attachment. The language is passed from `take-screenshots.sh` as `TEST_RUNNER_SCREENSHOT_LANGUAGE` and the app is launched with `-AppleLanguages` for it; the labels the test taps are listed per language in the test. `.github/scripts/take-screenshots.sh` picks the simulator (general iOS runtimes first, then device-specific ones such as iPhone Duo's), fixes the status bar at 9:41, sets the location to Ueno Park, grants "Always", runs the test (retrying once if the app fails to launch), and exports the attachments. It fails unless all five images were taken
 - The iPhone Duo simulator boots folded and cannot be unfolded from the command line or XCTest, so its inner display (2007 × 2853) is not captured
 
+## Languages
+
+The app is in English and Japanese. The strings are in `Sources/Wherebook/Localizable.xcstrings`, whose source language is Japanese: the keys are the Japanese text written in the code, and each has an English translation. The location usage descriptions are in `Apps/LocationLogApp/{en,ja}.lproj/InfoPlist.strings`. The development region is English, so a device in a language the app lacks shows English.
+
+- A new Japanese string in the code needs its English translation in the catalog. The build workflow checks this (`.github/scripts/check-localization.py`). Text built with `String` (not a SwiftUI title) needs `String(localized:)`
+- The unit tests run in Japanese (the `Tests` scheme), so their expected display strings are Japanese; `LocalizationTests` reads the English strings from `en.lproj`
+- The launch test runs in Japanese, English, and German (which falls back to English)

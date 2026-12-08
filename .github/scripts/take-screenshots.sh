@@ -2,10 +2,13 @@
 # Take the App Store screenshots on an iPhone simulator with made-up records (Tests/Screenshots).
 # Argument: which iPhone, as a regular expression on the simulator's name ("Pro Max$" for the large display,
 # "Pro$" for the medium display, the one App Store Connect requires, "Duo$" for iPhone Duo).
+# Second argument: the language of the app in the screenshots, ja (default) or en.
 # Output: build/screenshots/*.png (named after the attachments, e.g. 01-by-time.png)
 set -euo pipefail
 
 DEVICE_PATTERN="${1:?Pass a pattern for the simulator name, such as "Pro Max$"}"
+# Passed to the test as SCREENSHOT_LANGUAGE (xcodebuild hands TEST_RUNNER_-prefixed variables to the test runner)
+export TEST_RUNNER_SCREENSHOT_LANGUAGE="${2:-ja}"
 BUNDLE_ID=tech.web-apps.wherebook
 # Ueno Park (DemoData.searchCenter)
 LOCATION=35.7148,139.7731

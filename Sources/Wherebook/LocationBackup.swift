@@ -28,8 +28,8 @@ struct LocationBackup: Codable {
 
         var errorDescription: String? {
             switch self {
-            case .notBackup: "足あとのバックアップとして読めないファイルです。"
-            case .tooLarge: "ファイルが大きすぎます。"
+            case .notBackup: String(localized: "足あとのバックアップとして読めないファイルです。")
+            case .tooLarge: String(localized: "ファイルが大きすぎます。")
             }
         }
     }

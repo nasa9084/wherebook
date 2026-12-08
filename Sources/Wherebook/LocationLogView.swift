@@ -3,9 +3,16 @@ import SwiftUI
 
 /// Look up location records by time and by map
 struct LocationLogView: View {
-    enum Tab: String, CaseIterable {
-        case time = "時間から"
-        case place = "地図から"
+    enum Tab: CaseIterable {
+        case time
+        case place
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .time: "時間から"
+            case .place: "地図から"
+            }
+        }
     }
 
     @State private var tab: Tab = .time
@@ -26,7 +33,7 @@ struct LocationLogView: View {
             VStack(spacing: 0) {
                 Picker("調べ方", selection: $tab) {
                     ForEach(Tab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
+                        Text(tab.title).tag(tab)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -151,8 +158,7 @@ struct TimelineSearchView: View {
                     if scrubTime == nil {
                         Text("スライダーを動かすと、その時刻にいた場所を地図に出します")
                     } else {
-                        Text(LocationQueries.rangeText(from: time, to: nil, showsDate: spansMultipleDays)
-                            .replacingOccurrences(of: "〜", with: ""))
+                        Text(spansMultipleDays ? LocationQueries.dateTimeText(time) : LocationQueries.timeText(time))
                             .monospacedDigit()
                             .foregroundStyle(Color.primary)
                     }
@@ -276,10 +282,10 @@ struct PlaceSearchView: View {
     private func detail(_ interval: DateInterval) -> String {
         // With only one point, the person was just passing by
         if interval.duration < 60 {
-            return "\(LocationQueries.timeText(interval.start)) ごろ通過"
+            return String(localized: "\(LocationQueries.timeText(interval.start)) ごろ通過")
         }
         let range = LocationQueries.rangeText(from: interval.start, to: interval.end, showsDate: false)
-        return "\(range)　\(LocationQueries.durationText(from: interval.start, to: interval.end))"
+        return String(localized: "\(range)　\(LocationQueries.durationText(from: interval.start, to: interval.end))")
     }
 }
 

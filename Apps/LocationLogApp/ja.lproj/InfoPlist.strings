@@ -1,0 +1,4 @@
+/* 位置情報の許可（使用中のみ） */
+"NSLocationWhenInUseUsageDescription" = "通った場所を記録するために使います。";
+/* 位置情報の許可（常に） */
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "アプリを閉じている間も記録を継続するために使います。";

@@ -6,9 +6,38 @@ import XCTest
 final class ScreenshotTests: XCTestCase {
     private let app = XCUIApplication()
 
-    func testTakeScreenshots() {
+    /// The labels the test taps or waits for, in each language of the screenshots
+    private struct Labels {
+        let languages: String
+        let locale: String
+        let byTime: String
+        let byMap: String
+        let search: String
+        let settings: String
+        let detailedExplanation: String
+        let dailyCounts: String
+        let backup: String
+    }
+
+    private static let labels = [
+        "ja": Labels(
+            languages: "(ja)", locale: "ja_JP", byTime: "時間から", byMap: "地図から", search: "この場所にいた日時を探す",
+            settings: "設定", detailedExplanation: "約 20 m おきに", dailyCounts: "1日ごとの記録数を見る",
+            backup: "Google Drive へ自動でバックアップ"
+        ),
+        "en": Labels(
+            languages: "(en)", locale: "en_US", byTime: "By Time", byMap: "By Place", search: "Find When I Was Here",
+            settings: "Settings", detailedExplanation: "about every 20 m", dailyCounts: "Points per Day",
+            backup: "Automatic Backup to Google Drive"
+        ),
+    ]
+
+    func testTakeScreenshots() throws {
         continueAfterFailure = false
-        let arguments = ["-WherebookDemoData", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        // The language comes from take-screenshots.sh (TEST_RUNNER_SCREENSHOT_LANGUAGE); Japanese if not given
+        let language = ProcessInfo.processInfo.environment["SCREENSHOT_LANGUAGE"] ?? "ja"
+        let labels = try XCTUnwrap(Self.labels[language], "unknown language: \(language)")
+        let arguments = ["-WherebookDemoData", "-AppleLanguages", labels.languages, "-AppleLocale", labels.locale]
         // First launch: build the made-up records along Apple Maps' walking routes; the app quits when done
         app.launchArguments = arguments + ["-WherebookDemoGenerate"]
         app.launch()
@@ -18,7 +47,7 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
 
         // 1. By time: yesterday's walk, with the slider moved to the early afternoon
-        XCTAssertTrue(app.buttons["時間から"].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
+        XCTAssertTrue(app.buttons[labels.byTime].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
         let slider = app.sliders.firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 15), "スライダーが出ない（デモの記録が読み込まれていない）")
         slider.adjust(toNormalizedSliderPosition: 0.6)
@@ -26,8 +55,8 @@ final class ScreenshotTests: XCTestCase {
         snapshot("01-by-time")
 
         // 2. By map: the times spent around Ueno Park
-        app.buttons["地図から"].firstMatch.tap()
-        let search = app.buttons["この場所にいた日時を探す"].firstMatch
+        app.buttons[labels.byMap].firstMatch.tap()
+        let search = app.buttons[labels.search].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         waitForMap()
         search.tap()
@@ -38,11 +67,11 @@ final class ScreenshotTests: XCTestCase {
         // Start again first: with the by-map screen's map loaded, UI queries timed out on iPhone Duo
         app.terminate()
         app.launch()
-        let settings = app.buttons["設定"].firstMatch
+        let settings = app.buttons[labels.settings].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "設定ボタンが出ない")
         settings.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "約 20 m おきに")).firstMatch
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", labels.detailedExplanation)).firstMatch
                 .waitForExistence(timeout: 15),
             "設定の画面で「通った道まで」が選ばれていない"
         )
@@ -50,13 +79,13 @@ final class ScreenshotTests: XCTestCase {
         snapshot("03-settings")
 
         // 4. The number of records per day
-        open("1日ごとの記録数を見る")
+        open(labels.dailyCounts)
         sleep(1)
         snapshot("04-daily-counts")
         goBack()
 
         // 5. The Google Drive backup settings
-        open("Google Drive へ自動でバックアップ")
+        open(labels.backup)
         sleep(1)
         snapshot("05-backup")
     }

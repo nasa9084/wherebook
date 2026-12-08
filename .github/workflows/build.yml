@@ -37,6 +37,10 @@ jobs:
       - name: Set up Xcode and generate the project
         run: .github/scripts/setup-xcode.sh
 
+      # Every Japanese string in the app has an English translation in the string catalog
+      - name: Check the translations
+        run: python3 .github/scripts/check-localization.py
+
       - name: Build (unsigned)
         env:
           RUN_NUMBER: ${{ github.run_number }}
@@ -82,7 +86,19 @@ jobs:
           [ -n "$(get "$APP" NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::$APP has no location usage description"; fail=1; }
           # No extensions
           [ ! -d "$P/$APP/PlugIns" ] || { echo "::error::$APP contains extensions"; fail=1; }
+          # English is the development region, so devices in a language the app lacks show English
+          expect "LocationLogApp CFBundleDevelopmentRegion" "$(get "$APP" CFBundleDevelopmentRegion)" en
+          # The UI and the location usage descriptions in English and Japanese
+          # (Japanese is the catalog's source language: its keys are the Japanese text)
+          [ -f "$P/$APP/en.lproj/Localizable.strings" ] || { echo "::error::$APP has no en.lproj/Localizable.strings"; fail=1; }
+          for lang in en ja; do
+            usage=$(/usr/libexec/PlistBuddy -c "Print :NSLocationAlwaysAndWhenInUseUsageDescription" "$P/$APP/$lang.lproj/InfoPlist.strings" 2>/dev/null)
+            echo "$lang: $usage"
+            [ -n "$usage" ] || { echo "::error::$APP has no $lang location usage description"; fail=1; }
+          done
           # The home-screen name is "Wherebook" in every language (no localized override)
           expect "LocationLogApp CFBundleDisplayName" "$(get "$APP" CFBundleDisplayName)" Wherebook
-          [ ! -f "$P/$APP/ja.lproj/InfoPlist.strings" ] || { echo "::error::$APP contains a localized display-name override"; fail=1; }
+          if grep -l CFBundleDisplayName "$P/$APP"/*.lproj/InfoPlist.strings 2>/dev/null; then
+            echo "::error::$APP contains a localized display-name override"; fail=1
+          fi
           exit $fail
