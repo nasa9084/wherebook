@@ -1,4 +1,5 @@
 import AuthenticationServices
+import Combine
 import Foundation
 import SwiftUI
 
@@ -104,7 +105,23 @@ struct CloudBackupSchedule: Equatable {
     }
 }
 
-/// Settings for automatic backups to Google Drive, saved in UserDefaults under "cloudBackup."
+/// Where automatic backups go
+enum CloudBackupDestination: String, CaseIterable, Identifiable {
+    case googleDrive
+    case iCloudDrive
+
+    var id: String { rawValue }
+
+    /// Product names, the same in every language
+    var title: String {
+        switch self {
+        case .googleDrive: "Google Drive"
+        case .iCloudDrive: "iCloud Drive"
+        }
+    }
+}
+
+/// Settings for automatic backups to Google Drive or iCloud Drive, saved in UserDefaults under "cloudBackup."
 @MainActor
 final class CloudBackupSettings: ObservableObject {
     static let shared = CloudBackupSettings()
@@ -113,6 +130,16 @@ final class CloudBackupSettings: ObservableObject {
     private let storage: SettingsStorage
 
     @Published var isEnabled: Bool { didSet { storage.setBool(isEnabled, "enabled") } }
+    /// Changing it clears the last success, so the new destination gets a backup at the next chance rather than at the next scheduled time
+    @Published var destination: CloudBackupDestination {
+        didSet {
+            storage.set(destination.rawValue, "destination")
+            if destination != oldValue {
+                lastSuccess = nil
+                lastError = nil
+            }
+        }
+    }
     @Published var folderName: String { didSet { storage.set(folderName, "folderName") } }
     @Published var wifiOnly: Bool { didSet { storage.setBool(wifiOnly, "wifiOnly") } }
     @Published var schedule: CloudBackupSchedule { didSet { saveSchedule() } }
@@ -132,6 +159,8 @@ final class CloudBackupSettings: ObservableObject {
     init(storage: SettingsStorage = SettingsStorage(prefix: "cloudBackup")) {
         self.storage = storage
         isEnabled = storage.bool("enabled") ?? false
+        // Google Drive when never chosen (it was the only destination before iCloud Drive was added)
+        destination = storage.string("destination").flatMap(CloudBackupDestination.init(rawValue:)) ?? .googleDrive
         folderName = storage.string("folderName") ?? Self.defaultFolderName
         wifiOnly = storage.bool("wifiOnly") ?? true
         lastSuccess = storage.date("lastSuccess")
@@ -182,7 +211,7 @@ final class CloudBackupSettings: ObservableObject {
     }
 }
 
-/// Settings screen for automatic backups to Google Drive
+/// Settings screen for automatic backups to Google Drive or iCloud Drive
 struct CloudBackupSettingsView: View {
     @ObservedObject private var settings = CloudBackupSettings.shared
     @ObservedObject private var auth = GoogleAuth.shared
@@ -191,29 +220,25 @@ struct CloudBackupSettingsView: View {
 
     @State private var accountMessage: String?
     @State private var isConfirmingSignOut = false
+    @State private var iCloudAvailable = ICloudBackupStore.isAccountAvailable
 
     var body: some View {
         Form {
             Section {
-                if auth.isSignedIn {
-                    LabeledContent("Google アカウント", value: String(localized: "ログイン済み"))
-                    Button("ログアウト", role: .destructive) {
-                        isConfirmingSignOut = true
-                    }
-                } else {
-                    Button("Google でログイン") {
-                        Task { await signIn() }
+                Picker("保存先", selection: $settings.destination) {
+                    ForEach(CloudBackupDestination.allCases) { destination in
+                        Text(destination.title).tag(destination)
                     }
                 }
-                if let accountMessage {
-                    Text(accountMessage)
-                        .font(.lineSeed(.footnote))
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Google アカウント")
             } footer: {
-                Text("Wherebook が見られるのは、Wherebook が Google Drive に作ったフォルダとファイルだけです。ほかのファイルは見えません。ログアウトすると、Wherebook と Google アカウントの連携を解除します（Drive に送ったファイルは残ります）。")
+                Text("保存先を変えると、次の機会に新しい保存先へすべての月を送ります（前の保存先のファイルはそのまま残ります）。")
+            }
+
+            switch settings.destination {
+            case .googleDrive:
+                googleAccountSection
+            case .iCloudDrive:
+                iCloudSection
             }
 
             Section {
@@ -221,19 +246,26 @@ struct CloudBackupSettingsView: View {
                 Button(service.isRunning ? String(localized: "送っています…") : String(localized: "今すぐバックアップ")) {
                     Task { await service.run(manual: true) }
                 }
-                .disabled(!auth.isSignedIn || service.isRunning)
+                .disabled(!service.isReady || service.isRunning)
             } footer: {
-                Text("記録を月ごとのファイル（「2026-12.json.gz」など）にして、Google Drive の指定したフォルダへ送ります。そのフォルダに初めて送るときはすべての月を、それからは今月と先月のファイルを送るたびに新しくします。「今すぐバックアップ」は Wi-Fi の設定にかかわらず送ります。")
+                switch settings.destination {
+                case .googleDrive:
+                    Text("記録を月ごとのファイル（「2026-12.json.gz」など）にして、Google Drive の指定したフォルダへ送ります。そのフォルダに初めて送るときはすべての月を、それからは今月と先月のファイルを送るたびに新しくします。「今すぐバックアップ」は Wi-Fi の設定にかかわらず送ります。")
+                case .iCloudDrive:
+                    Text("記録を月ごとのファイル（「2026-12.json.gz」など）にして、iCloud Drive の「Wherebook」フォルダに保存します。初めて保存するときと、フォルダが空のときはすべての月を、それからは今月と先月のファイルを保存するたびに新しくします。")
+                }
             }
 
-            Section {
-                TextField(CloudBackupSettings.defaultFolderName, text: $settings.folderName)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            } header: {
-                Text("フォルダ")
-            } footer: {
-                Text("マイドライブからの場所を「backups/wherebook」のように「/」で区切って書くと、その順にフォルダを作ってその中に送ります（\(CloudBackupSettings.maxFolderDepth)階層まで）。変えると、次からは新しい場所に送ります（前のフォルダはそのまま残ります）。Wherebook が作ったフォルダしか使えないので、同じ名前のフォルダを自分で作ってあっても、別に作られます。Wherebook が作ったフォルダは、Google Drive で別の場所へ移したり名前を変えたりしても、ここを変えない限りそのまま使い続けます。ゴミ箱に入れたり削除したりすると、次に送るときにここに書いた場所へもう一度作ります。")
+            if settings.destination == .googleDrive {
+                Section {
+                    TextField(CloudBackupSettings.defaultFolderName, text: $settings.folderName)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("フォルダ")
+                } footer: {
+                    Text("マイドライブからの場所を「backups/wherebook」のように「/」で区切って書くと、その順にフォルダを作ってその中に送ります（\(CloudBackupSettings.maxFolderDepth)階層まで）。変えると、次からは新しい場所に送ります（前のフォルダはそのまま残ります）。Wherebook が作ったフォルダしか使えないので、同じ名前のフォルダを自分で作ってあっても、別に作られます。Wherebook が作ったフォルダは、Google Drive で別の場所へ移したり名前を変えたりしても、ここを変えない限りそのまま使い続けます。ゴミ箱に入れたり削除したりすると、次に送るときにここに書いた場所へもう一度作ります。")
+                }
             }
 
             Section {
@@ -259,7 +291,9 @@ struct CloudBackupSettingsView: View {
                     }
                 }
                 DatePicker("時刻", selection: timeBinding, displayedComponents: .hourAndMinute)
-                Toggle("Wi-Fi のときだけ", isOn: $settings.wifiOnly)
+                if settings.destination == .googleDrive {
+                    Toggle("Wi-Fi のときだけ", isOn: $settings.wifiOnly)
+                }
             } header: {
                 Text("タイミング")
             } footer: {
@@ -267,8 +301,10 @@ struct CloudBackupSettingsView: View {
             }
 
             Section("状態") {
-                if settings.isEnabled, !auth.isSignedIn {
-                    Text("Google でログインすると、自動バックアップが始まります。")
+                if settings.isEnabled, !service.isReady {
+                    Text(settings.destination == .googleDrive
+                         ? String(localized: "Google でログインすると、自動バックアップが始まります。")
+                         : String(localized: "iCloud にサインインすると、自動バックアップが始まります。"))
                         .font(.lineSeed(.footnote))
                         .foregroundStyle(.orange)
                 }
@@ -283,7 +319,7 @@ struct CloudBackupSettingsView: View {
                 }
             }
         }
-        .navigationTitle("Google Drive へのバックアップ")
+        .navigationTitle("自動バックアップ")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("ログアウトしますか？", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
             Button("ログアウト", role: .destructive) {
@@ -300,6 +336,17 @@ struct CloudBackupSettingsView: View {
             service.scheduleBackgroundRefresh()
             service.runIfDue()
         }
+        .onChange(of: settings.destination) {
+            service.scheduleBackgroundRefresh()
+            service.runIfDue()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSUbiquityIdentityDidChange)) { _ in
+            iCloudAvailable = ICloudBackupStore.isAccountAvailable
+            service.scheduleBackgroundRefresh()
+        }
+        .onAppear {
+            iCloudAvailable = ICloudBackupStore.isAccountAvailable
+        }
         .onDisappear {
             // Save the cleaned-up name so the screen shows what is actually used
             let cleaned = settings.effectiveFolderName
@@ -307,6 +354,45 @@ struct CloudBackupSettingsView: View {
                 settings.folderName = cleaned
             }
             service.scheduleBackgroundRefresh()
+        }
+    }
+
+    private var googleAccountSection: some View {
+        Section {
+            if auth.isSignedIn {
+                LabeledContent("Google アカウント", value: String(localized: "ログイン済み"))
+                Button("ログアウト", role: .destructive) {
+                    isConfirmingSignOut = true
+                }
+            } else {
+                Button("Google でログイン") {
+                    Task { await signIn() }
+                }
+            }
+            if let accountMessage {
+                Text(accountMessage)
+                    .font(.lineSeed(.footnote))
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Google アカウント")
+        } footer: {
+            Text("Wherebook が見られるのは、Wherebook が Google Drive に作ったフォルダとファイルだけです。ほかのファイルは見えません。ログアウトすると、Wherebook と Google アカウントの連携を解除します（Drive に送ったファイルは残ります）。")
+        }
+    }
+
+    private var iCloudSection: some View {
+        Section {
+            LabeledContent("iCloud Drive", value: iCloudAvailable ? String(localized: "使えます") : String(localized: "使えません"))
+            if !iCloudAvailable {
+                Text("iOS の「設定」で iCloud にサインインし、iCloud Drive をオンにしてください。")
+                    .font(.lineSeed(.footnote))
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("iCloud")
+        } footer: {
+            Text("「ファイル」アプリの「iCloud Drive」→「Wherebook」フォルダに保存します。Wherebook が書き込むのはこの iPhone の中までで、iCloud へのアップロードは iOS が行います（モバイル通信を使うかどうかは、iOS の iCloud の設定に従います）。保存先のファイルは、ほかの Apple のデバイスからも見られます。")
         }
     }
 
@@ -334,7 +420,7 @@ struct CloudBackupSettingsView: View {
         if settings.schedule.frequency == .monthly {
             text += String(localized: "その月にない日付（31日など）を選ぶと、月末に送ります。")
         }
-        if settings.wifiOnly {
+        if settings.destination == .googleDrive, settings.wifiOnly {
             text += String(localized: "Wi-Fi につながっていないときは、つながるまで待ちます。")
         }
         return text

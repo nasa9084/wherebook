@@ -25,11 +25,22 @@ Actions → "Upload to TestFlight (Wherebook)" → Run workflow on `main` (or `g
 - The team ID is `APP_STORE_TEAM_ID` at the top of `project.yml` (not a secret)
 - If the secrets or the team ID are missing, the workflow does nothing and exits without an error
 
+## iCloud (automatic backup to iCloud Drive)
+
+The app's entitlements (`Apps/LocationLogApp/LocationLogApp.entitlements`) use the iCloud container `iCloud.tech.web-apps.wherebook` with iCloud Documents. Set it up once in [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list) before uploading a build that has it:
+
+1. Identifiers → "+" → iCloud Containers → description "Wherebook", identifier `iCloud.tech.web-apps.wherebook` → Register
+2. Identifiers → the App ID `tech.web-apps.wherebook` → turn on iCloud (with CloudKit support) → Edit/Configure → tick `iCloud.tech.web-apps.wherebook` → Continue → Save (confirm the warning that profiles become invalid)
+3. Nothing else: the export step makes new App Store profiles with iCloud (automatic signing)
+
+The container cannot be deleted or renamed once registered. Nothing needs to be set in App Store Connect.
+
 ## Troubleshooting
 
 - "You haven't been given access to cloud-managed distribution certificates": the key is not Admin. If it still happens with Admin, Apple may need to update the account ([Forums 810658](https://developer.apple.com/forums/thread/810658))
 - "No profiles for …": the App ID registered with Apple must match the Bundle ID in `project.yml` exactly, including case; also check the team ID
 - "maximum number of certificates": old "Created via API" development certificates have piled up (from the earlier signing method). Revoke the unused ones
+- "Provisioning profile … doesn't support the iCloud capability" / "doesn't include the com.apple.developer.icloud-container-identifiers entitlement": the iCloud container is not registered or not assigned to the App ID (see "iCloud" above)
 - "No suitable application records were found": the app record is missing in App Store Connect (it cannot be created through the API), or the Bundle ID differs
 
 ## Privacy manifest

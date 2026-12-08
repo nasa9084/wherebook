@@ -281,34 +281,18 @@
         }
       }
     },
-    "Google Drive へのバックアップ" : {
+    "Google Drive・iCloud へ自動でバックアップ" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google Drive Backup"
+            "value" : "Automatic Backup to Google Drive or iCloud"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google Drive へのバックアップ"
-          }
-        }
-      }
-    },
-    "Google Drive へ自動でバックアップ" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatic Backup to Google Drive"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google Drive へ自動でバックアップ"
+            "value" : "Google Drive・iCloud へ自動でバックアップ"
           }
         }
       }
@@ -521,6 +505,38 @@
         }
       }
     },
+    "iCloud Drive を使えません。iOS の「設定」で iCloud にサインインし、iCloud Drive と、その中の Wherebook をオンにしてください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive isn't available. In iOS Settings, sign in to iCloud and turn on iCloud Drive and Wherebook in it."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive を使えません。iOS の「設定」で iCloud にサインインし、iCloud Drive と、その中の Wherebook をオンにしてください。"
+          }
+        }
+      }
+    },
+    "iCloud にサインインすると、自動バックアップが始まります。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic backups start once you sign in to iCloud."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud にサインインすると、自動バックアップが始まります。"
+          }
+        }
+      }
+    },
     "iOS ではアプリを決まった時刻に起こせないので、指定した時刻を過ぎてから、アプリを開いたときや裏で起こされたときに送ります。" : {
       "localizations" : {
         "en" : {
@@ -537,6 +553,22 @@
         }
       }
     },
+    "iOS の「設定」で iCloud にサインインし、iCloud Drive をオンにしてください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to iCloud and turn on iCloud Drive in iOS Settings."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS の「設定」で iCloud にサインインし、iCloud Drive をオンにしてください。"
+          }
+        }
+      }
+    },
     "iOS の設定を開く" : {
       "localizations" : {
         "en" : {
@@ -549,6 +581,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iOS の設定を開く"
+          }
+        }
+      }
+    },
+    "「ファイル」アプリの「iCloud Drive」→「Wherebook」フォルダに保存します。Wherebook が書き込むのはこの iPhone の中までで、iCloud へのアップロードは iOS が行います（モバイル通信を使うかどうかは、iOS の iCloud の設定に従います）。保存先のファイルは、ほかの Apple のデバイスからも見られます。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups are saved in iCloud Drive › Wherebook in the Files app. Wherebook writes the files on this iPhone, and iOS uploads them to iCloud (whether mobile data is used follows your iCloud settings in iOS). You can also see the files on your other Apple devices."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ファイル」アプリの「iCloud Drive」→「Wherebook」フォルダに保存します。Wherebook が書き込むのはこの iPhone の中までで、iCloud へのアップロードは iOS が行います（モバイル通信を使うかどうかは、iOS の iCloud の設定に従います）。保存先のファイルは、ほかの Apple のデバイスからも見られます。"
           }
         }
       }
@@ -1193,6 +1241,38 @@
         }
       }
     },
+    "使えます" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使えます"
+          }
+        }
+      }
+    },
+    "使えません" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使えません"
+          }
+        }
+      }
+    },
     "使用中のみ" : {
       "localizations" : {
         "en" : {
@@ -1205,6 +1285,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用中のみ"
+          }
+        }
+      }
+    },
+    "保存先" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存先"
+          }
+        }
+      }
+    },
+    "保存先を変えると、次の機会に新しい保存先へすべての月を送ります（前の保存先のファイルはそのまま残ります）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you change the destination, every month is backed up to the new one at the next chance. Files already in the old destination stay there."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存先を変えると、次の機会に新しい保存先へすべての月を送ります（前の保存先のファイルはそのまま残ります）。"
           }
         }
       }
@@ -1765,6 +1877,22 @@
         }
       }
     },
+    "自動バックアップ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic Backup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動バックアップ"
+          }
+        }
+      }
+    },
     "自動バックアップは、もう一度ログインするまで止まります。" : {
       "localizations" : {
         "en" : {
@@ -1845,18 +1973,18 @@
         }
       }
     },
-    "記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。" : {
+    "記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive・iCloud Drive への自動バックアップを使うときだけです。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your records are stored on this iPhone. They leave it only when you export a backup above or use the automatic backup to Google Drive."
+            "value" : "Your records are stored on this iPhone. They leave it only when you export a backup above or use the automatic backup to Google Drive or iCloud Drive."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。"
+            "value" : "記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive・iCloud Drive への自動バックアップを使うときだけです。"
           }
         }
       }
@@ -1873,6 +2001,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記録を月ごとのファイル（「2026-12.json.gz」など）にして、Google Drive の指定したフォルダへ送ります。そのフォルダに初めて送るときはすべての月を、それからは今月と先月のファイルを送るたびに新しくします。「今すぐバックアップ」は Wi-Fi の設定にかかわらず送ります。"
+          }
+        }
+      }
+    },
+    "記録を月ごとのファイル（「2026-12.json.gz」など）にして、iCloud Drive の「Wherebook」フォルダに保存します。初めて保存するときと、フォルダが空のときはすべての月を、それからは今月と先月のファイルを保存するたびに新しくします。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your records are saved as one file per month (such as “2026-12.json.gz”) in the “Wherebook” folder in iCloud Drive. The first backup, or a backup to an empty folder, saves every month; after that, each backup updates this month's and last month's files."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を月ごとのファイル（「2026-12.json.gz」など）にして、iCloud Drive の「Wherebook」フォルダに保存します。初めて保存するときと、フォルダが空のときはすべての月を、それからは今月と先月のファイルを保存するたびに新しくします。"
           }
         }
       }

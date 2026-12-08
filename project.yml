@@ -26,7 +26,7 @@ targets:
     platform: iOS
     sources:
       - path: Apps/LocationLogApp
-        excludes: [PrivacyInfo.xcprivacy, Info.plist]
+        excludes: [PrivacyInfo.xcprivacy, Info.plist, LocationLogApp.entitlements]
       - path: Apps/LocationLogApp/PrivacyInfo.xcprivacy
         buildPhase: resources
       # LINE Seed JP (SIL OFL 1.1) for the screens, with its license text (shown in the settings)
@@ -39,6 +39,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(LOCATIONLOG_APP_BUNDLE_ID)
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(APP_STORE_TEAM_ID)
+        # iCloud Drive (CloudDocuments) for the automatic backup. The container iCloud.tech.web-apps.wherebook must be
+        # registered and assigned to the App ID in the Apple Developer portal (docs/release.md)
+        CODE_SIGN_ENTITLEMENTS: Apps/LocationLogApp/LocationLogApp.entitlements
         GENERATE_INFOPLIST_FILE: YES
         # Explanation of the location permission, and background location recording
         INFOPLIST_FILE: Apps/LocationLogApp/Info.plist

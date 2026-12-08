@@ -42,12 +42,16 @@ enum LocationStoreOpener {
 
     // MARK: - Opening
 
+    // cloudKitDatabase must stay .none. The default (.automatic) turns on CloudKit sync whenever the app has an iCloud
+    // container in its entitlements (added for the iCloud Drive backup), and this schema does not meet CloudKit's rules,
+    // so even the in-memory store failed to open and the app crashed at launch. Records are never synced through iCloud
+
     static func open() -> Opened {
         do {
             try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
             let container = try ModelContainer(
                 for: schema,
-                configurations: ModelConfiguration(schema: schema, url: storeURL)
+                configurations: ModelConfiguration(schema: schema, url: storeURL, cloudKitDatabase: .none)
             )
             return Opened(container: container, status: nil)
         } catch {
@@ -62,7 +66,7 @@ enum LocationStoreOpener {
     }
 
     private static func inMemory(_ status: Status) -> Opened {
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         // swiftlint:disable:next force_try
         let container = try! ModelContainer(for: schema, configurations: configuration)
         return Opened(container: container, status: status)
