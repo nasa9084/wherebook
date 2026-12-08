@@ -409,6 +409,54 @@
         }
       }
     },
+    "Pathtraq から書き出した track archive（.jsonl.zip）を選ぶと、いまの記録にない分だけが足されます。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a track archive (.jsonl.zip) exported from Pathtraq. Only the records you don't already have are added."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pathtraq から書き出した track archive（.jsonl.zip）を選ぶと、いまの記録にない分だけが足されます。"
+          }
+        }
+      }
+    },
+    "Pathtraq から書き出したファイルとして読めません。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can't be read as a Pathtraq export."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pathtraq から書き出したファイルとして読めません。"
+          }
+        }
+      }
+    },
+    "Pathtraq から移行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import from Pathtraq"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pathtraq から移行"
+          }
+        }
+      }
+    },
     "Wherebook が見られるのは、Wherebook が Google Drive に作ったフォルダとファイルだけです。ほかのファイルは見えません。ログアウトすると、Wherebook と Google アカウントの連携を解除します（Drive に送ったファイルは残ります）。" : {
       "localizations" : {
         "en" : {
@@ -517,6 +565,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "いちばん古い記録"
+          }
+        }
+      }
+    },
+    "この zip ファイルの形式には対応していません。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This zip file format isn't supported."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この zip ファイルの形式には対応していません。"
           }
         }
       }
@@ -869,6 +933,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ファイルが大きすぎます。"
+          }
+        }
+      }
+    },
+    "ファイルを選ぶ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose File"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを選ぶ"
           }
         }
       }
@@ -1901,6 +1981,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "読み込めませんでした: %@"
+          }
+        }
+      }
+    },
+    "読み込んでいます…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込んでいます…"
           }
         }
       }
