@@ -44,14 +44,21 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 300), "デモの記録づくりが終わらない")
         // Second launch: take the screenshots
         app.launchArguments = arguments
+        app.terminate()
         app.launch()
 
-        // 1. By time: yesterday's walk, with the slider moved to the early afternoon
-        XCTAssertTrue(app.buttons[labels.byTime].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
+        // 1. By time: yesterday's walk, with the slider moved to the early afternoon.
+        // Sometimes the app on screen is not in demo mode (today's range, no demo records; seen in English runs):
+        // then start it again, up to twice
         let slider = app.sliders.firstMatch
-        if !slider.waitForExistence(timeout: 15) {
+        for attempt in 1...3 {
+            XCTAssertTrue(app.buttons[labels.byTime].firstMatch.waitForExistence(timeout: 30), "最初の画面が出ない")
+            if slider.waitForExistence(timeout: 15) { break }
             // What is on the screen instead, for the log (take-screenshots.sh passes lines starting with "[screen]")
-            for line in app.debugDescription.split(separator: "\n") { print("[screen] \(line)") }
+            print("[screen] attempt \(attempt): no slider")
+            for line in app.debugDescription.split(separator: "\n").prefix(80) { print("[screen] \(line)") }
+            app.terminate()
+            app.launch()
         }
         XCTAssertTrue(slider.exists, "スライダーが出ない（デモの記録が読み込まれていない）")
         slider.adjust(toNormalizedSliderPosition: 0.6)
