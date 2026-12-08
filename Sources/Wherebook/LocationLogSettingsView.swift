@@ -82,6 +82,9 @@ struct LocationLogSettingsView: View {
                 NavigationLink("Google Drive へ自動でバックアップ") {
                     CloudBackupSettingsView()
                 }
+                NavigationLink("Pathtraq から移行") {
+                    PathtraqImportView()
+                }
                 if let backupMessage {
                     Text(backupMessage)
                         .font(.footnote)

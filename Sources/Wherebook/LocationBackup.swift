@@ -43,16 +43,19 @@ struct LocationBackup: Codable {
     /// Files are kept outside (in the cloud, for example), so even if one is corrupted or tampered with,
     /// the app must not keep crashing from saved abnormal values
     func sanitized() -> (backup: LocationBackup, dropped: Int) {
-        // The years 2000 to 2100
-        func isTime(_ seconds: Double) -> Bool { seconds.isFinite && seconds > 946_684_800 && seconds < 4_102_444_800 }
-        func isPlace(_ latitude: Double, _ longitude: Double) -> Bool {
-            latitude.isFinite && longitude.isFinite && (-90...90).contains(latitude) && (-180...180).contains(longitude)
-        }
-        func isAccuracy(_ accuracy: Double) -> Bool { accuracy.isFinite && accuracy > -10 && accuracy < 10_000_000 }
-
         var result = self
-        result.points = points.filter { isTime($0.t) && isPlace($0.lat, $0.lon) && isAccuracy($0.acc) }
+        result.points = points.filter(Self.isValid)
         return (result, points.count - result.points.count)
+    }
+
+    /// Whether a point's values are within sane ranges (also used for imports from other apps)
+    static func isValid(_ point: Point) -> Bool {
+        // The years 2000 to 2100
+        let isTime = point.t.isFinite && point.t > 946_684_800 && point.t < 4_102_444_800
+        let isPlace = point.lat.isFinite && point.lon.isFinite
+            && (-90...90).contains(point.lat) && (-180...180).contains(point.lon)
+        let isAccuracy = point.acc.isFinite && point.acc > -10 && point.acc < 10_000_000
+        return isTime && isPlace && isAccuracy
     }
 
     // MARK: - File format
