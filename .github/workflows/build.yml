@@ -100,4 +100,9 @@ jobs:
           if grep -l CFBundleDisplayName "$P/$APP"/*.lproj/InfoPlist.strings 2>/dev/null; then
             echo "::error::$APP contains a localized display-name override"; fail=1
           fi
+          # The screens' font (LINE Seed JP) and its license text, which the SIL OFL requires to go with the font.
+          # Without the font files the app silently falls back to the system font
+          for file in LINESeedJP-Regular.ttf LINESeedJP-Bold.ttf LINESeedJP-OFL.txt; do
+            [ -f "$P/$APP/$file" ] || { echo "::error::$APP has no $file"; fail=1; }
+          done
           exit $fail

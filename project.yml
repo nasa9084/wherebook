@@ -29,6 +29,9 @@ targets:
         excludes: [PrivacyInfo.xcprivacy, Info.plist]
       - path: Apps/LocationLogApp/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # LINE Seed JP (SIL OFL 1.1) for the screens, with its license text (shown in the settings)
+      - path: Resources/Fonts
+        buildPhase: resources
       - Sources/Wherebook
       - Sources/Assets.xcassets
     settings:
