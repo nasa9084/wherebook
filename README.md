@@ -12,7 +12,7 @@ There is no App Group (there are no extensions to share data with).
 
 ## Installing
 
-Wherebook is on the App Store (Japan). Test builds go out through TestFlight (see `docs/release.md`).
+Wherebook is on the [App Store](https://apps.apple.com/jp/app/wherebook/id6842855283) (Japan). Test builds go out through TestFlight (see `docs/release.md`).
 
 1. Install Wherebook from the App Store
 2. Choose "Always" for the location permission to keep recording while the app is closed ("While Using" still records while the app is open)
