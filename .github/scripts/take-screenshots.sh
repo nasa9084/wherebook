@@ -61,6 +61,25 @@ xcodebuild test-without-building "${destination[@]}" -retry-tests-on-failure -te
   -resultBundlePath build/screenshots.xcresult 2>&1 \
   | grep -E "Test (Case|Suite)|error|XCTAssert|^\[screen\]" || true
 
+# Crash reports of the app during the test, if any (the simulator's apps report to the Mac's DiagnosticReports)
+for report in $(find ~/Library/Logs/DiagnosticReports -name 'LocationLogApp*' -newer build/screenshots-build.xcresult 2>/dev/null); do
+  echo "::group::Crash report: $report"
+  python3 - "$report" <<'PY' || head -c 6000 "$report"
+import json, sys
+text = open(sys.argv[1]).read()
+header, _, body = text.partition("\n")
+report = json.loads(body)
+print(json.dumps(report.get("exception"), indent=1), report.get("termination"), sep="\n")
+for thread in report.get("threads", []):
+    if thread.get("triggered"):
+        images = report.get("usedImages", [])
+        for frame in thread.get("frames", [])[:25]:
+            image = images[frame.get("imageIndex", 0)].get("name", "?") if images else "?"
+            print(image, frame.get("symbol", "?"), frame.get("sourceFile", ""), frame.get("sourceLine", ""))
+PY
+  echo "::endgroup::"
+done
+
 rm -rf build/attachments build/screenshots
 mkdir -p build/screenshots
 xcrun xcresulttool export attachments --path build/screenshots.xcresult --output-path build/attachments
