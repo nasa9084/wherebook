@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MARKETING_VERSION: "1.1"
+  MARKETING_VERSION: "1.2"
 
 jobs:
   # The build runs code fetched from outside (XcodeGen),
