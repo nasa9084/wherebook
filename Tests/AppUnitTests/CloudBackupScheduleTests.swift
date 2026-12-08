@@ -122,6 +122,30 @@ final class CloudBackupSettingsTests: XCTestCase {
         XCTAssertEqual(loaded.lastSuccess, success)
     }
 
+    func testDestination() {
+        let storage = SettingsStorage(prefix: prefix)
+        let settings = CloudBackupSettings(storage: storage)
+        // Existing users (who never chose) stay on Google Drive
+        XCTAssertEqual(settings.destination, .googleDrive)
+        settings.lastSuccess = Date(timeIntervalSince1970: 1_768_003_200)
+        settings.lastError = "error"
+
+        // Changing it saves it, and clears the last success so the new destination is backed up at the next chance
+        settings.destination = .iCloudDrive
+        XCTAssertNil(settings.lastSuccess)
+        XCTAssertNil(settings.lastError)
+        XCTAssertEqual(CloudBackupSettings(storage: storage).destination, .iCloudDrive)
+
+        // Setting the same value again keeps the last success
+        let success = Date(timeIntervalSince1970: 1_768_100_000)
+        settings.lastSuccess = success
+        settings.destination = .iCloudDrive
+        XCTAssertEqual(settings.lastSuccess, success)
+
+        storage.set("dropbox", "destination")
+        XCTAssertEqual(CloudBackupSettings(storage: storage).destination, .googleDrive)
+    }
+
     func testBrokenSavedValuesFallBack() {
         let storage = SettingsStorage(prefix: prefix)
         storage.setInt(99, "hour")

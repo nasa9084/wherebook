@@ -23,12 +23,12 @@ final class ScreenshotTests: XCTestCase {
         "ja": Labels(
             languages: "(ja)", locale: "ja_JP", byTime: "時間から", byMap: "地図から", search: "この場所にいた日時を探す",
             settings: "設定", detailedExplanation: "約 20 m おきに", dailyCounts: "1日ごとの記録数を見る",
-            backup: "Google Drive へ自動でバックアップ"
+            backup: "Google Drive・iCloud へ自動でバックアップ"
         ),
         "en": Labels(
             languages: "(en)", locale: "en_US", byTime: "By Time", byMap: "By Place", search: "Find When I Was Here",
             settings: "Settings", detailedExplanation: "about every 20 m", dailyCounts: "Points per Day",
-            backup: "Automatic Backup to Google Drive"
+            backup: "Automatic Backup to Google Drive or iCloud"
         ),
     ]
 
@@ -95,7 +95,7 @@ final class ScreenshotTests: XCTestCase {
         snapshot("04-daily-counts")
         goBack()
 
-        // 5. The Google Drive backup settings
+        // 5. The automatic backup settings (Google Drive / iCloud Drive)
         open(labels.backup)
         sleep(1)
         snapshot("05-backup")

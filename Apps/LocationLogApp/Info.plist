@@ -11,12 +11,26 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
-		<!-- Background app refresh, used to send the automatic Google Drive backup -->
+		<!-- Background app refresh, used to send the automatic backup (Google Drive or iCloud Drive) -->
 		<string>fetch</string>
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>tech.web-apps.wherebook.backup</string>
 	</array>
+	<!-- Shows the iCloud container's Documents folder in "Files" as iCloud Drive › Wherebook (the automatic backup's files).
+	     iOS picks up a change here only when CFBundleVersion goes up -->
+	<key>NSUbiquitousContainers</key>
+	<dict>
+		<key>iCloud.tech.web-apps.wherebook</key>
+		<dict>
+			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
+			<true/>
+			<key>NSUbiquitousContainerName</key>
+			<string>Wherebook</string>
+			<key>NSUbiquitousContainerSupportedFolderLevels</key>
+			<string>Any</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

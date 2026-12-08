@@ -79,7 +79,7 @@ struct LocationLogSettingsView: View {
                         value: LocationQueries.dateText(Date(timeIntervalSince1970: lastBackup))
                     )
                 }
-                NavigationLink("Google Drive へ自動でバックアップ") {
+                NavigationLink("Google Drive・iCloud へ自動でバックアップ") {
                     CloudBackupSettingsView()
                 }
                 NavigationLink("Pathtraq から移行") {
@@ -104,7 +104,7 @@ struct LocationLogSettingsView: View {
                     isConfirmingDeleteAll = true
                 }
             } footer: {
-                Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive への自動バックアップを使うときだけです。")
+                Text("記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive・iCloud Drive への自動バックアップを使うときだけです。")
             }
 
             Section("このアプリについて") {
