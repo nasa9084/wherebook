@@ -69,6 +69,11 @@ final class LocationRecorder: NSObject, ObservableObject {
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopUpdatingLocation()
         stopLiveUpdates()
+        #if DEBUG
+        // Screenshots: no location monitoring at all. With it, iOS relaunched the app in the background (without the demo
+        // arguments) after the demo-generating run quit, and the screenshot test then found that copy on screen
+        if DemoData.isActive { return }
+        #endif
         guard mode != .off, authorization == .authorizedAlways || authorization == .authorizedWhenInUse else {
             return
         }
