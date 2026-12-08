@@ -166,19 +166,19 @@ final class CloudBackupService: ObservableObject {
     static func message(for error: Error) -> String {
         if let urlError = error as? URLError {
             if urlError.networkUnavailableReason == .cellular || urlError.networkUnavailableReason == .expensive {
-                return "Wi-Fi につながっていないので、つながってから送ります。"
+                return String(localized: "Wi-Fi につながっていないので、つながってから送ります。")
             }
             if urlError.code == .notConnectedToInternet || urlError.code == .networkConnectionLost || urlError.code == .timedOut {
-                return "インターネットにつながらなかったので、あとでもう一度送ります。"
+                return String(localized: "インターネットにつながらなかったので、あとでもう一度送ります。")
             }
             if urlError.code == .cancelled {
-                return "送っている途中で止まりました。あとでもう一度送ります。"
+                return String(localized: "送っている途中で止まりました。あとでもう一度送ります。")
             }
         }
         if error is CancellationError {
-            return "送っている途中で止まりました。あとでもう一度送ります。"
+            return String(localized: "送っている途中で止まりました。あとでもう一度送ります。")
         }
-        return "送れませんでした: \(error.localizedDescription)"
+        return String(localized: "送れませんでした: \(error.localizedDescription)")
     }
 
     // MARK: - Background app refresh

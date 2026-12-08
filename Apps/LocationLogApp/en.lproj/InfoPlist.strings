@@ -1,0 +1,4 @@
+/* Location permission (When In Use) */
+"NSLocationWhenInUseUsageDescription" = "Used to record the places you pass through.";
+/* Location permission (Always) */
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Used to keep recording while the app is closed.";

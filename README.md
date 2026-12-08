@@ -32,8 +32,8 @@ Records go to the configured folder as monthly files (`YYYY-MM.json.gz`, the sam
 ## Layout
 
 - `project.yml` — XcodeGen spec (`Wherebook.xcodeproj` is generated on Actions; the project file is not committed)
-- `Apps/LocationLogApp/` — the app's `@main`, `Info.plist` (location usage descriptions, background mode), and the privacy manifest
-- `Sources/Wherebook/` — screens, recording, storage, search, and backup. Records are stored at `LocationLog/default.store` in Application Support; settings are stored in the app's own UserDefaults
+- `Apps/LocationLogApp/` — the app's `@main`, `Info.plist` (location usage descriptions, background mode, localized in `*.lproj/InfoPlist.strings`), and the privacy manifest
+- `Sources/Wherebook/` — screens, recording, storage, search, and backup. The UI strings are in `Localizable.xcstrings` (English and Japanese; see `docs/testing.md`). Records are stored at `LocationLog/default.store` in Application Support; settings are stored in the app's own UserDefaults
 - `Tests/` — tests, including the App Store screenshot test (see `docs/testing.md`)
 - `docs/` — `testing.md` (tests and screenshots), `release.md` (TestFlight uploads and signing)
 - `website/` — the app's web page, <https://wherebook.web-apps.tech/> (plain HTML, Japanese at `/`, English at `/en/`)

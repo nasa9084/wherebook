@@ -30,11 +30,11 @@ final class GoogleAuth: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .cancelled: "ログインをやめました。"
-            case .badResponse: "Google からの応答を読めませんでした。"
-            case .denied(let reason): "ログインできませんでした（\(reason)）。"
-            case .signedOut: "Google のログインが切れました。もう一度ログインしてください。"
-            case .server(let message): "Google とのやりとりに失敗しました（\(message)）。"
+            case .cancelled: String(localized: "ログインをやめました。")
+            case .badResponse: String(localized: "Google からの応答を読めませんでした。")
+            case .denied(let reason): String(localized: "ログインできませんでした（\(reason)）。")
+            case .signedOut: String(localized: "Google のログインが切れました。もう一度ログインしてください。")
+            case .server(let message): String(localized: "Google とのやりとりに失敗しました（\(message)）。")
             }
         }
     }
@@ -250,7 +250,7 @@ struct Keychain {
         if status == errSecItemNotFound {
             status = SecItemAdd(baseQuery(account).merging(attributes) { $1 } as CFDictionary, nil)
         }
-        guard status == errSecSuccess else { throw GoogleAuth.AuthError.server("キーチェーン \(status)") }
+        guard status == errSecSuccess else { throw GoogleAuth.AuthError.server(String(localized: "キーチェーン \(Int(status))")) }
     }
 
     func delete(_ account: String) {

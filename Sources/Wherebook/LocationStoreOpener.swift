@@ -18,7 +18,7 @@ enum LocationStoreOpener {
         var text: String {
             switch self {
             case .openFailed(let code):
-                return "記録を開けませんでした（\(code)）。この起動の間は、メモリの中だけに記録します。"
+                return String(localized: "記録を開けませんでした（\(code)）。この起動の間は、メモリの中だけに記録します。")
             }
         }
     }

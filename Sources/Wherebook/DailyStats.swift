@@ -133,7 +133,7 @@ struct DailyCountListView: View {
         let end = Calendar.current.date(byAdding: .day, value: 1, to: count.day) ?? count.day
         let modes = ModeHistory.modes(in: history.entries, from: count.day, to: end)
             .map { LocationRecorder.Mode(rawValue: $0)?.title ?? $0 }
-        let modeText = modes.isEmpty ? "細かさ: 不明" : "細かさ: " + modes.joined(separator: " → ")
-        return "閉じている間 \(count.background)件・\(modeText)"
+        let modeText = modes.isEmpty ? String(localized: "不明") : modes.joined(separator: " → ")
+        return String(localized: "閉じている間 \(count.background)件・細かさ: \(modeText)")
     }
 }
