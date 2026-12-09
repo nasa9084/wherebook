@@ -5,10 +5,10 @@ name: Build
 on:
   push:
     branches: [main]
-    # The website does not affect the app
-    paths-ignore: ["website/**"]
+    # The website and the MCP server (mcp/, see mcp.yml) do not affect the app
+    paths-ignore: ["website/**", "mcp/**"]
   pull_request:
-    paths-ignore: ["website/**"]
+    paths-ignore: ["website/**", "mcp/**"]
   workflow_dispatch:
 
 # Grant no permissions by default. Give only the needed permissions to the jobs that need them
