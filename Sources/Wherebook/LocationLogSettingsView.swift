@@ -31,6 +31,18 @@ struct LocationLogSettingsView: View {
                 Text(recorder.mode.detail)
             }
 
+            if recorder.mode == .detailed {
+                Section {
+                    Toggle("記録中の表示を出す", isOn: $recorder.showsIndicator)
+                } footer: {
+                    if recorder.showsIndicator {
+                        Text("アプリを閉じている間、ダイナミックアイランド（ステータスバー）に位置情報を使用中の表示が出ます。")
+                    } else {
+                        Text("表示を出さない方法で記録します。止まっている間は iOS が GPS を休ませ、大きく動いたときに再開するため、動き出しの数百 m は記録されないことがあります。位置情報が「使用中のみ」の許可だと、iOS が表示を出します。")
+                    }
+                }
+            }
+
             Section {
                 LabeledContent("位置情報の許可", value: authorizationText)
                 if recorder.authorization == .notDetermined || recorder.authorization == .authorizedWhenInUse {

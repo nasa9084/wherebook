@@ -43,7 +43,17 @@ final class LocationRecorder: NSObject, ObservableObject {
         }
     }
 
+    /// Whether to show iOS's "using location" mark (the Dynamic Island / status bar) while recording "down to the path taken"
+    /// in the background. Only matters in .detailed
+    @Published var showsIndicator: Bool {
+        didSet {
+            storage.setBool(showsIndicator, Self.showsIndicatorKey)
+            apply()
+        }
+    }
+
     private static let modeKey = "mode"
+    private static let showsIndicatorKey = "showsIndicator"
     private let storage = SettingsStorage(prefix: "locationLog")
     private let manager = CLLocationManager()
 
@@ -51,6 +61,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         let saved = SettingsStorage(prefix: "locationLog").string(Self.modeKey) ?? ""
         // The removed "stays only" mode (raw value "visits") maps to the lightest remaining mode so recording keeps going
         mode = Mode(rawValue: saved == "visits" ? Mode.coarse.rawValue : saved) ?? .off
+        showsIndicator = SettingsStorage(prefix: "locationLog").bool(Self.showsIndicatorKey) ?? true
         super.init()
         // Start the history from the current mode (does nothing if it is already the last entry)
         ModeHistory().record(mode.rawValue)
@@ -67,7 +78,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         // Visits are no longer monitored. Stopping is kept so a subscription left by an earlier version is cancelled
         manager.stopMonitoringVisits()
         manager.stopMonitoringSignificantLocationChanges()
-        manager.stopUpdatingLocation()
+        stopStandardUpdates()
         stopLiveUpdates()
         #if DEBUG
         // Screenshots: no location monitoring at all. With it, iOS relaunched the app in the background (without the demo
@@ -81,7 +92,11 @@ final class LocationRecorder: NSObject, ObservableObject {
         // even if it has been terminated (needs the "Always" permission). This is what keeps recording alive after a termination
         manager.startMonitoringSignificantLocationChanges()
         if mode == .detailed {
-            startLiveUpdates()
+            if showsIndicator {
+                startLiveUpdates()
+            } else {
+                startStandardUpdates()
+            }
         }
     }
 
@@ -126,15 +141,46 @@ final class LocationRecorder: NSObject, ObservableObject {
         if isStationary != update.isStationary {
             isStationary = update.isStationary
         }
-        guard let location = update.location,
-              location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50
-        else { return }
+        guard let location = update.location else { return }
+        recordFine(location)
+    }
+
+    /// Record a point of "down to the path taken", skipping points within the error of the previous one
+    private func recordFine(_ location: CLLocation) {
+        guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50 else { return }
         // Record only when farther from the previously recorded point than the error
         if let anchor, location.distance(from: anchor) < max(Self.movementThreshold, location.horizontalAccuracy) {
             return
         }
         anchor = location
         record(location)
+    }
+
+    // MARK: - "Down to the path taken" without the mark (CLLocationManager standard updates)
+
+    /// CLBackgroundActivitySession always shows the mark while the app is in the background, so without the mark the
+    /// classic standard location updates are used instead. With the "Always" permission iOS does not show the mark for them
+    /// (with "While Using" iOS shows it anyway). iOS pauses them when the device seems to stay put; they are restarted on the
+    /// next significant-change delivery, so the first few hundred metres after starting to move can be missed
+    private var isStandardUpdating = false
+
+    private func startStandardUpdates() {
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = Self.movementThreshold
+        manager.activityType = .otherNavigation
+        manager.pausesLocationUpdatesAutomatically = true
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = false
+        manager.startUpdatingLocation()
+        isStandardUpdating = true
+        isStationary = false
+    }
+
+    private func stopStandardUpdates() {
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        isStandardUpdating = false
+        isStationary = false
     }
 
     /// Ask for permission one level at a time (While Using → Always)
@@ -179,12 +225,43 @@ extension LocationRecorder: CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         MainActor.assumeIsolated {
-            // The fine points of "down to the path taken" are received from CLLocationUpdate. What arrives here is the notification of a large movement
-            for location in locations {
-                record(location)
+            if isStandardUpdating {
+                if isStationary {
+                    // Paused by iOS, so this is a significant-change delivery: the device is moving again
+                    isStationary = false
+                    self.manager.startUpdatingLocation()
+                }
+                // Standard updates and significant changes arrive here mixed. Precise ones are filtered as fine points,
+                // rough ones (significant changes) are kept as before
+                for location in locations {
+                    if location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50 {
+                        recordFine(location)
+                    } else {
+                        record(location)
+                    }
+                }
+            } else {
+                // The fine points of "down to the path taken" are received from CLLocationUpdate. What arrives here is the notification of a large movement
+                for location in locations {
+                    record(location)
+                }
             }
             // iOS gives a few seconds of background time here, which is one of the chances to send a due backup
             CloudBackupService.shared.runIfDue()
+        }
+    }
+
+    nonisolated func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
+        MainActor.assumeIsolated {
+            if isStandardUpdating {
+                isStationary = true
+            }
+        }
+    }
+
+    nonisolated func locationManagerDidResumeLocationUpdates(_ manager: CLLocationManager) {
+        MainActor.assumeIsolated {
+            isStationary = false
         }
     }
 
