@@ -2,6 +2,7 @@
   "name": "wherebook-mcp",
   "version": "0.1.0",
   "description": "MCP server that serves Wherebook location history from its backup files (S3-compatible storage, R2, Google Drive)",
+  "license": "MIT",
   "scripts": {
     "build": "esbuild src/node/server.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/server.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
     "start": "node dist/server.mjs",
