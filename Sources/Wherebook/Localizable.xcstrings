@@ -809,6 +809,22 @@
         }
       }
     },
+    "アプリを閉じている間、ダイナミックアイランド（ステータスバー）に位置情報を使用中の表示が出ます。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the app is closed, the Dynamic Island (status bar) shows that location is in use."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリを閉じている間、ダイナミックアイランド（ステータスバー）に位置情報を使用中の表示が出ます。"
+          }
+        }
+      }
+    },
     "アプリを閉じている間も記録するには、位置情報を「常に」許可する必要があります。「使用中のみ」では、アプリを開いている間しか記録されません。" : {
       "localizations" : {
         "en" : {
@@ -1909,6 +1925,22 @@
         }
       }
     },
+    "表示を出さない方法で記録します。止まっている間は iOS が GPS を休ませ、大きく動いたときに再開するため、動き出しの数百 m は記録されないことがあります。位置情報が「使用中のみ」の許可だと、iOS が表示を出します。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records without the indicator. While you stay put, iOS rests the GPS and resumes it after a larger movement, so the first few hundred metres after you start moving may not be recorded. With the “While Using” location permission, iOS shows the indicator anyway."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示を出さない方法で記録します。止まっている間は iOS が GPS を休ませ、大きく動いたときに再開するため、動き出しの数百 m は記録されないことがあります。位置情報が「使用中のみ」の許可だと、iOS が表示を出します。"
+          }
+        }
+      }
+    },
     "記録" : {
       "localizations" : {
         "en" : {
@@ -2033,6 +2065,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記録を開けませんでした（%@）。この起動の間は、メモリの中だけに記録します。"
+          }
+        }
+      }
+    },
+    "記録中の表示を出す" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the in-use indicator"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録中の表示を出す"
           }
         }
       }
