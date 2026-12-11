@@ -1,0 +1,2 @@
+# Password you type when an MCP client (such as claude.ai) connects. At least 12 characters
+OWNER_PASSWORD=

@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wherebook-mcp",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: the MCP SDK imports a few Node built-ins.
+  // global_fetch_strictly_public: needed for OAuth clients that use Client ID Metadata Documents
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  "vars": {
+    // r2 (the BACKUP_BUCKET binding below), s3 or gdrive
+    "STORAGE": "r2",
+    // Folder of the monthly backup files inside the bucket, e.g. "wherebook/". Empty for the top level
+    "BACKUP_PREFIX": "",
+    // Time zone for dates without an offset and for times in answers
+    "TIME_ZONE": "Asia/Tokyo"
+  },
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "r2_buckets": [{ "binding": "BACKUP_BUCKET", "bucket_name": "wherebook-backup" }]
+}
