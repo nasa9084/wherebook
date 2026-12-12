@@ -65,7 +65,7 @@ The MCP endpoint is `http://<host>:8080/mcp` (Streamable HTTP, stateless); `/hea
 
 The server has no OAuth. claude.ai needs OAuth (or no authentication at all) for a custom connector, so put it behind something that provides it, for example Cloudflare Tunnel with Cloudflare Access and an MCP Server Portal, or use the Workers version. `deploy/kubernetes.yaml` is an example for Kubernetes.
 
-Images are published to `ghcr.io/nasa9084/wherebook-mcp` by `.github/workflows/mcp.yml`: a tag `mcp-v0.1.0` publishes `0.1.0`, and every change on main publishes `sha-<commit>`.
+Images are published to `ghcr.io/nasa9084/wherebook-mcp`. To release, set `version` in `package.json` and run the `mcp-release` workflow on main (Actions → mcp-release → Run workflow): it tests, pushes the image `<version>` and tags the commit `mcp-v<version>`. Every change on main also publishes `sha-<commit>` (`mcp.yml`).
 
 ## Deploying to Cloudflare Workers
 
