@@ -697,6 +697,22 @@
         }
       }
     },
+    "ご意見・不具合を送る" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send feedback or a bug report"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ご意見・不具合を送る"
+          }
+        }
+      }
+    },
     "すべての記録を 1 つのファイルにして、「ファイル」で選んだ場所（Google Drive、iCloud Drive など）に保存します。読み込むと、いまの記録にない分だけが足されます。自動バックアップの月ごとのファイルも、まとめて選んで読み込めます。" : {
       "localizations" : {
         "en" : {
