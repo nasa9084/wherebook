@@ -122,6 +122,7 @@ struct LocationLogSettingsView: View {
             Section("このアプリについて") {
                 Link("プライバシーポリシー", destination: URL(string: "https://privacy.web-apps.tech/#wherebook")!)
                 Link("サポート・お問い合わせ", destination: URL(string: "https://wherebook.web-apps.tech/")!)
+                Link("ご意見・不具合を送る", destination: FeedbackLink.url)
                 LabeledContent("バージョン", value: appVersion)
                 NavigationLink("フォントのライセンス") {
                     FontLicenseView()
