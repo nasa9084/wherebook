@@ -18,9 +18,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  MARKETING_VERSION: "1.2"
-
 jobs:
   # The build runs code fetched from outside (XcodeGen),
   # so this job gets read-only permissions and no persisted token
@@ -53,7 +50,6 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            MARKETING_VERSION="$MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$RUN_NUMBER" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \

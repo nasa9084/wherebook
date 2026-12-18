@@ -6,6 +6,10 @@ import UIKit
 /// One recorded point
 @Model
 final class LocationPoint {
+    // Every lookup is by time (a period, the newest point, the oldest, the per-day counts). Without the index each
+    // of them read through every point, which grows with the years of history
+    #Index<LocationPoint>([\.timestamp])
+
     var timestamp: Date
     var latitude: Double
     var longitude: Double
@@ -70,6 +74,8 @@ final class LocationStore {
 
     /// An explanation when the store could not be opened (shown on the settings screen). nil if there is no problem
     var openStatusText: String? { openStatus?.text }
+    /// Whether records are saved to the device. false when the store could not be opened and this launch records in memory only
+    var isPersistent: Bool { openStatus == nil }
     private let openStatus: LocationStoreOpener.Status?
 
     /// For use from backup (LocationBackup.swift)

@@ -102,6 +102,47 @@ final class LocationBackupTests: LocationStoreTestCase {
         assertNotBackup(data.dropLast(8), "最後の 8 バイトなし")
     }
 
+    /// A file compressed again with another tool carries optional header fields (here a file name and a comment)
+    func testGzipWithOptionalHeaderFieldsIsRead() throws {
+        let plain = try backup().fileData()
+        var data = Data(plain.prefix(10))
+        data[3] = 0x08 | 0x10
+        data.append(Data("2026-01.json".utf8) + [0])
+        data.append(Data("comment".utf8) + [0])
+        data.append(plain.dropFirst(10))
+        XCTAssertEqual(summary(try LocationBackup(fileData: data)), summary(backup()))
+
+        // An extra field (2-byte length, then the bytes) and a header checksum
+        var extra = Data(plain.prefix(10))
+        extra[3] = 0x04 | 0x02
+        extra.append(contentsOf: [3, 0, 9, 9, 9, 0, 0])
+        extra.append(plain.dropFirst(10))
+        XCTAssertEqual(summary(try LocationBackup(fileData: extra)), summary(backup()))
+    }
+
+    func testGzipHeaderCutShortIsNotBackup() throws {
+        let plain = try backup().fileData()
+        // A file name that never ends
+        var data = Data(plain.prefix(10))
+        data[3] = 0x08
+        data.append(Data(repeating: 0x41, count: 40))
+        assertNotBackup(data, "終わらないファイル名")
+    }
+
+    func testBackgroundExportAndImportRoundTrip() async throws {
+        _ = try store.merge(backup())
+        let data = try await store.exportBackupData()
+        XCTAssertEqual(summary(try LocationBackup(fileData: data)), summary(backup()))
+
+        store.deleteAll()
+        let first = try await store.importBackup(fileData: data)
+        XCTAssertEqual(first.added, 2)
+        XCTAssertEqual(first.dropped, 0)
+        let second = try await store.importBackup(fileData: data)
+        XCTAssertEqual(second.added, 0)
+        XCTAssertEqual(store.pointCount, 2)
+    }
+
     func testGzipWithBrokenBodyIsNotBackup() throws {
         var data = try backup().fileData()
         for index in 10..<min(30, data.count - 8) {

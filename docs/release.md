@@ -7,7 +7,7 @@ How builds get from this repository to TestFlight and the App Store. There is no
 Actions → "Upload to TestFlight (Wherebook)" → Run workflow on `main` (or `gh workflow run testflight.yml --ref main`). The build appears in App Store Connect after ten-odd minutes of processing; it can then be tested through TestFlight and chosen for an App Store version.
 
 - Manual runs only: never on PRs or pushes. On a branch other than `main`, the job is skipped
-- The version is `MARKETING_VERSION` in the workflow (`1.0`). The build number is the run number + 100 (`BUILD_NUMBER_OFFSET`; the first builds were uploaded from nasa9084/capsulets, so numbers must stay larger). "Re-run" of a failed run reuses the same number, so start a new run to upload again
+- The version is `MARKETING_VERSION` in `project.yml` (the workflows do not override it). The build number is the run number + 100 (`BUILD_NUMBER_OFFSET`; the first builds were uploaded from nasa9084/capsulets, so numbers must stay larger). "Re-run" of a failed run reuses the same number, so start a new run to upload again
 - Export compliance is answered by `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`
 
 ## How signing works

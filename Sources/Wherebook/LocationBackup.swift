@@ -91,10 +91,33 @@ struct LocationBackup: Codable {
         return result
     }
 
-    /// Decompress gzip written by this app (without extra headers)
+    /// Where the compressed data starts in a gzip file: after the 10-byte header and the optional fields
+    /// (extra field, file name, comment, header checksum) that tools such as `gzip` add. nil if the header is cut short
+    static func gzipBodyOffset(_ bytes: [UInt8]) -> Int? {
+        guard bytes.count >= 10 else { return nil }
+        let flags = bytes[3]
+        var offset = 10
+        if flags & 0x04 != 0 {  // FEXTRA: a 2-byte length, then that many bytes
+            guard offset + 2 <= bytes.count else { return nil }
+            offset += 2 + Int(bytes[offset]) + Int(bytes[offset + 1]) << 8
+        }
+        for flag: UInt8 in [0x08, 0x10] where flags & flag != 0 {  // FNAME, FCOMMENT: text ending with a zero byte
+            guard offset <= bytes.count, let end = bytes[offset...].firstIndex(of: 0) else { return nil }
+            offset = end + 1
+        }
+        if flags & 0x02 != 0 {  // FHCRC
+            offset += 2
+        }
+        return offset <= bytes.count ? offset : nil
+    }
+
+    /// Decompress gzip: files written by this app, and ones compressed again with another tool
     private static func gunzip(_ data: Data) throws -> Data {
-        guard data.count > 18, data[data.startIndex + 3] == 0 else { throw BackupError.notBackup }
-        let body = Data(data.dropFirst(10).dropLast(8))
+        // The header is short unless it carries a long file name or comment; 64 KiB covers those
+        guard data.count > 18, let start = gzipBodyOffset(Array(data.prefix(65_536))), start + 8 <= data.count else {
+            throw BackupError.notBackup
+        }
+        let body = Data(data.dropFirst(start).dropLast(8))
         // Decompress bit by bit, and stop when the limit is exceeded
         var offset = 0
         let filter = try InputFilter(.decompress, using: .zlib) { (length: Int) -> Data? in
@@ -153,6 +176,27 @@ extension LocationStore {
     }
 }
 
+extension LocationStore {
+    /// All records as a backup file, made off the main thread so a long history does not freeze the screen
+    func exportBackupData() async throws -> Data {
+        let container = modelContext.container
+        return try await Task.detached(priority: .userInitiated) {
+            try LocationBackup.fileData(of: container)
+        }.value
+    }
+
+    /// Read a backup file and add the points that are not in the store yet, off the main thread.
+    /// Returns the number added and the number of records left out for abnormal values
+    func importBackup(fileData: Data) async throws -> (added: Int, dropped: Int) {
+        let container = modelContext.container
+        return try await Task.detached(priority: .userInitiated) {
+            let (backup, dropped) = try LocationBackup(fileData: fileData).sanitized()
+            let added = try LocationStore.importInBackground(backup.points, into: container)
+            return (added, dropped)
+        }.value
+    }
+}
+
 extension LocationBackup {
     /// Turn all records in the store into the backup form (also used when moving the store).
     /// If they could not be read, throw instead of treating them as empty
@@ -184,6 +228,23 @@ extension LocationBackup {
             addedPoints += 1
         }
         return addedPoints
+    }
+
+    /// The whole store as a backup file (gzip). Reads with its own context, so it can run off the main thread
+    nonisolated static func fileData(of container: ModelContainer) throws -> Data {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let points = try context.fetch(FetchDescriptor<LocationPoint>(sortBy: [SortDescriptor(\.timestamp)]))
+        let backup = LocationBackup(
+            exportedAt: Date(),
+            points: points.map {
+                LocationBackup.Point(
+                    t: $0.timestamp.timeIntervalSince1970, lat: $0.latitude, lon: $0.longitude,
+                    acc: $0.accuracy, bg: $0.recordedInBackground
+                )
+            }
+        )
+        return try backup.fileData()
     }
 
     /// Compare times rounded to milliseconds (saving and exporting can differ very slightly)

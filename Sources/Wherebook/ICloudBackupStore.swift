@@ -48,6 +48,27 @@ struct ICloudBackupStore {
         }.value
     }
 
+    /// The contents of a file in the folder, or nil if there is none. Coordinated, so a file that iOS moved off
+    /// this iPhone to iCloud is downloaded first (and the read fails if it cannot be)
+    func read(name: String) async throws -> Data? {
+        let folder = folder
+        return try await Task.detached(priority: .utility) {
+            let url = folder.appendingPathComponent(name, isDirectory: false)
+            let placeholder = folder.appendingPathComponent(".\(name).icloud", isDirectory: false)
+            let files = FileManager.default
+            guard files.fileExists(atPath: url.path) || files.fileExists(atPath: placeholder.path) else { return nil }
+            var coordinationError: NSError?
+            var result: Result<Data, Error>?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordinationError) { source in
+                result = Result { try Data(contentsOf: source) }
+            }
+            if let coordinationError {
+                throw coordinationError
+            }
+            return try result?.get()
+        }.value
+    }
+
     /// Write one file, replacing any file of the same name. Coordinated, so iCloud sees a whole file and uploads it
     func save(_ data: Data, name: String) async throws {
         let url = folder.appendingPathComponent(name, isDirectory: false)
