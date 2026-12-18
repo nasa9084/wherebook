@@ -13,6 +13,8 @@ struct LocationLogSettingsView: View {
     @State private var isExporting = false
     @State private var isImporting = false
     @State private var backupMessage: String?
+    /// A backup is being written or read (done off the main thread; the buttons wait for it)
+    @State private var isBackupWorking = false
     @AppStorage("locationLog.lastBackup") private var lastBackup = 0.0
 
     var body: some View {
@@ -80,10 +82,19 @@ struct LocationLogSettingsView: View {
 
             Section {
                 Button("バックアップを書き出す") {
-                    exportBackup()
+                    Task { await exportBackup() }
                 }
+                .disabled(isBackupWorking)
                 Button("バックアップから読み込む") {
                     isImporting = true
+                }
+                .disabled(isBackupWorking)
+                if isBackupWorking {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("処理しています…")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if lastBackup > 0 {
                     LabeledContent(
@@ -164,7 +175,7 @@ struct LocationLogSettingsView: View {
             backupDocument = nil
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.gzip, .json], allowsMultipleSelection: true) { result in
-            importBackup(result)
+            Task { await importBackup(result) }
         }
     }
 
@@ -183,16 +194,22 @@ struct LocationLogSettingsView: View {
         return "wherebook-\(formatter.string(from: Date())).json"
     }
 
-    private func exportBackup() {
+    private func exportBackup() async {
+        isBackupWorking = true
+        backupMessage = nil
+        defer { isBackupWorking = false }
         do {
-            backupDocument = LocationBackupDocument(data: try LocationStore.shared.makeBackup().fileData())
+            backupDocument = LocationBackupDocument(data: try await LocationStore.shared.exportBackupData())
             isExporting = true
         } catch {
             backupMessage = String(localized: "書き出せませんでした: \(error.localizedDescription)")
         }
     }
 
-    private func importBackup(_ result: Result<[URL], Error>) {
+    private func importBackup(_ result: Result<[URL], Error>) async {
+        isBackupWorking = true
+        backupMessage = nil
+        defer { isBackupWorking = false }
         do {
             var added = 0
             var dropped = 0
@@ -208,9 +225,14 @@ struct LocationLogSettingsView: View {
                 // Reject files that are too large before reading (so the app does not run out of memory and crash)
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= LocationBackup.maxFileSize else { throw LocationBackup.BackupError.tooLarge }
-                let (backup, droppedHere) = try LocationBackup(fileData: Data(contentsOf: url)).sanitized()
-                added += try LocationStore.shared.merge(backup)
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                let (addedHere, droppedHere) = try await LocationStore.shared.importBackup(fileData: data)
+                added += addedHere
                 dropped += droppedHere
+                if addedHere > 0 {
+                    // Months that are no longer re-sent may have new points: send every month again next time
+                    CloudBackupService.markIncomplete()
+                }
             }
             backupMessage = String(localized: "読み込みました（点 \(added)件を追加）。")
                 + (dropped > 0 ? String(localized: "値がおかしい記録 \(dropped)件は読み込みませんでした。") : "")
@@ -247,9 +269,7 @@ struct LocationPointListView: View {
         List(points) { point in
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocationQueries.preciseText(point.timestamp))
-                Text(point.recordedInBackground
-                     ? "誤差 約\(LocationQueries.safeInt(point.accuracy)) m・アプリを閉じている間に記録"
-                     : "誤差 約\(LocationQueries.safeInt(point.accuracy)) m・アプリを開いている間に記録")
+                Text(detail(for: point))
                     .font(.lineSeed(.footnote))
                     .foregroundStyle(.secondary)
             }
@@ -259,5 +279,18 @@ struct LocationPointListView: View {
         .onAppear {
             points = LocationStore.shared.recentPoints(limit: 300)
         }
+    }
+
+    private func detail(for point: LocationPoint) -> String {
+        // Points moved from another app have no accuracy (saved as a negative value)
+        guard point.accuracy >= 0 else {
+            return point.recordedInBackground
+                ? String(localized: "誤差 不明・アプリを閉じている間に記録")
+                : String(localized: "誤差 不明・アプリを開いている間に記録")
+        }
+        let meters = LocationQueries.safeInt(point.accuracy)
+        return point.recordedInBackground
+            ? String(localized: "誤差 約\(meters) m・アプリを閉じている間に記録")
+            : String(localized: "誤差 約\(meters) m・アプリを開いている間に記録")
     }
 }

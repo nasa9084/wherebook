@@ -55,6 +55,10 @@ struct PathtraqImportView: View {
             guard size <= PathtraqArchive.maxFileSize else { throw PathtraqArchive.ImportError.tooLarge }
             let data = try Data(contentsOf: url, options: .mappedIfSafe)
             let (added, skipped) = try await LocationStore.shared.importPathtraq(fileData: data)
+            if added > 0 {
+                // The history lands in months the automatic backup no longer re-sends: send every month again next time
+                CloudBackupService.markIncomplete()
+            }
             message = String(localized: "読み込みました（点 \(added)件を追加）。")
                 + (skipped > 0 ? String(localized: "値がおかしい記録 \(skipped)件は読み込みませんでした。") : "")
         } catch {

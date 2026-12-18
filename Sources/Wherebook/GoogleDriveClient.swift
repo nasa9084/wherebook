@@ -26,6 +26,8 @@ struct GoogleDriveClient {
         let name: String?
         let trashed: Bool?
         let mimeType: String?
+        /// SHA-256 of the contents, in hex. Drive gives it for files with binary content (not for folders)
+        let sha256Checksum: String?
     }
 
     private struct FileList: Decodable {
@@ -66,6 +68,11 @@ struct GoogleDriveClient {
     }
 
     func findChild(named name: String, in parent: String, mimeType: String? = nil) async throws -> String? {
+        try await findFile(named: name, in: parent, mimeType: mimeType)?.id
+    }
+
+    /// The file or folder called `name` in `parent`, with the checksum of its contents
+    func findFile(named name: String, in parent: String, mimeType: String? = nil) async throws -> File? {
         var query = "name = '\(Self.escape(name))' and '\(Self.escape(parent))' in parents and trashed = false"
         if let mimeType {
             query += " and mimeType = '\(mimeType)'"
@@ -74,11 +81,11 @@ struct GoogleDriveClient {
         components.queryItems = [
             URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "spaces", value: "drive"),
-            URLQueryItem(name: "fields", value: "files(id,name)"),
+            URLQueryItem(name: "fields", value: "files(id,name,sha256Checksum)"),
             URLQueryItem(name: "pageSize", value: "10"),
         ]
         let list: FileList = try await send(URLRequest(url: components.url!))
-        return list.files.first?.id
+        return list.files.first
     }
 
     private func createFolder(named name: String, in parent: String) async throws -> String {
@@ -94,9 +101,18 @@ struct GoogleDriveClient {
 
     // MARK: - Files
 
-    /// Create `name` in the folder, or replace its contents if Wherebook already made one there
-    func upload(_ data: Data, name: String, mimeType: String, folder: String) async throws {
-        if let existing = try await findChild(named: name, in: folder) {
+    /// The contents of a file. Refuses one larger than `maxSize` (so a file put there by something else cannot use up memory)
+    func download(id: String, maxSize: Int) async throws -> Data {
+        var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files/\(id)")!
+        components.queryItems = [URLQueryItem(name: "alt", value: "media")]
+        let data = try await sendForData(URLRequest(url: components.url!))
+        guard data.count <= maxSize else { throw DriveError.badResponse }
+        return data
+    }
+
+    /// Create `name` in the folder, or replace the contents of `existing` (the ID of the file Wherebook already made there)
+    func upload(_ data: Data, name: String, mimeType: String, folder: String, replacing existing: String?) async throws {
+        if let existing {
             var request = URLRequest(
                 url: URL(string: "https://www.googleapis.com/upload/drive/v3/files/\(existing)?uploadType=media&fields=id")!
             )
@@ -123,6 +139,13 @@ struct GoogleDriveClient {
 
     /// Send with the access token; on 401, refresh the token once and try again
     private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let data = try await sendForData(request)
+        guard let value = try? JSONDecoder().decode(T.self, from: data) else { throw DriveError.badResponse }
+        return value
+    }
+
+    /// The same, returning the response body as it is
+    private func sendForData(_ request: URLRequest) async throws -> Data {
         var request = request
         for attempt in 0..<2 {
             request.setValue("Bearer \(try await auth.validAccessToken(session: session))", forHTTPHeaderField: "Authorization")
@@ -136,8 +159,7 @@ struct GoogleDriveClient {
                 let message = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error.message ?? ""
                 throw DriveError.http(status, message)
             }
-            guard let value = try? JSONDecoder().decode(T.self, from: data) else { throw DriveError.badResponse }
-            return value
+            return data
         }
         throw GoogleAuth.AuthError.signedOut
     }

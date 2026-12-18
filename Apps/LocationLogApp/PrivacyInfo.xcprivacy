@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
-<!-- Privacy manifest (location log app). CA92.1: UserDefaults read only by the app (recording detail, backup settings). Location records are kept on the device; the optional automatic backup sends them straight to the user's own Google Drive -->
+<!-- Privacy manifest (location log app). CA92.1: UserDefaults read only by the app (recording detail, backup settings). Location records are kept on the device; the optional automatic backup sends them straight to the user's own Google Drive or iCloud Drive -->
 <dict>
-	<!-- No tracking. The only network traffic is the optional backup to the user's own Google Drive -->
+	<!-- No tracking. The only network traffic is the optional backup to the user's own Google Drive (iCloud Drive uploads are done by iOS) -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>

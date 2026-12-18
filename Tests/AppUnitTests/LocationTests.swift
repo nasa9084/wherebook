@@ -242,3 +242,27 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
         XCTAssertEqual(try LocationStore.purgeLegacyVisits(in: store.modelContext), 0)
     }
 }
+
+/// Deciding whether a new location is a move worth recording ("down to the path taken")
+final class LocationRecorderMovementTests: XCTestCase {
+    private func location(north meters: Double, accuracy: Double) -> CLLocation {
+        CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 43.0687 + meters / 111_000, longitude: 141.3508),
+            altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: Date()
+        )
+    }
+
+    func testFirstLocationIsAlwaysAMove() {
+        XCTAssertTrue(LocationRecorder.isMovement(from: nil, to: location(north: 0, accuracy: 80)))
+    }
+
+    func testMoveMustExceedTheThresholdAndTheError() {
+        let anchor = location(north: 0, accuracy: 5)
+        // Within the 20 m threshold
+        XCTAssertFalse(LocationRecorder.isMovement(from: anchor, to: location(north: 10, accuracy: 5)))
+        XCTAssertTrue(LocationRecorder.isMovement(from: anchor, to: location(north: 30, accuracy: 5)))
+        // A rough fix (80 m error) 60 m away is within its own error: the device may not have moved
+        XCTAssertFalse(LocationRecorder.isMovement(from: anchor, to: location(north: 60, accuracy: 80)))
+        XCTAssertTrue(LocationRecorder.isMovement(from: anchor, to: location(north: 120, accuracy: 80)))
+    }
+}

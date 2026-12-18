@@ -1,4 +1,5 @@
 import BackgroundTasks
+import CryptoKit
 import Foundation
 import SwiftData
 import UIKit
@@ -97,19 +98,41 @@ final class CloudBackupService: ObservableObject {
     /// One key for both destinations: after switching, the new destination gets every month again, so no month is missing there
     nonisolated static let iCloudCompleteMarker = "icloud"
 
-    /// Months to send. The first time a folder is used, every month that has records; after that, this month and last month
-    static func monthsToSend(oldest: Date?, now: Date, sendEverything: Bool, calendar: Calendar = .current) -> [BackupMonth] {
+    /// Months to send. The first time a folder is used, every month that has records; after that, this month and last month,
+    /// and every month since the last successful run when that was longer ago (the backup was off, or signed out, for months)
+    static func monthsToSend(
+        oldest: Date?, now: Date, sendEverything: Bool, lastSuccess: Date? = nil, calendar: Calendar = .current
+    ) -> [BackupMonth] {
         let current = BackupMonth(containing: now, calendar: calendar)
-        guard sendEverything, let oldest else { return [current.previous, current] }
-        let first = min(BackupMonth(containing: oldest, calendar: calendar), current.previous)
+        if sendEverything {
+            guard let oldest else { return [current.previous, current] }
+            let first = min(BackupMonth(containing: oldest, calendar: calendar), current.previous)
+            return BackupMonth.range(from: first, through: current)
+        }
+        var first = current.previous
+        if let lastSuccess {
+            first = min(first, BackupMonth(containing: lastSuccess, calendar: calendar))
+        }
+        // Never before the oldest record: those months are empty
+        if let oldest {
+            first = max(first, min(BackupMonth(containing: oldest, calendar: calendar), current.previous))
+        }
         return BackupMonth.range(from: first, through: current)
+    }
+
+    /// Forget that every month has been sent, so the next run sends every month again.
+    /// Called after an import, which can add points to months that are no longer re-sent
+    nonisolated static func markIncomplete() {
+        SettingsStorage(prefix: "cloudBackup").set(nil, "completeFolderID")
     }
 
     // MARK: - Triggers
 
     /// Start an automatic backup if one is due. Cheap to call often
     func runIfDue(now: Date = Date()) {
-        guard settings.isDue(now: now), isReady, !isRunning else { return }
+        // With the records only in memory for this launch (the store could not be opened), a monthly file would hold
+        // just this launch's points and replace the fuller one already saved
+        guard settings.isDue(now: now), isReady, !isRunning, LocationStore.shared.isPersistent else { return }
         if let lastAttempt = storage.date("lastAttempt"), now.timeIntervalSince(lastAttempt) < Self.retryInterval,
            lastAttempt > (settings.lastSuccess ?? .distantPast) {
             return
@@ -122,21 +145,35 @@ final class CloudBackupService: ObservableObject {
     @discardableResult
     func run(manual: Bool) async -> Bool {
         guard !isRunning else { return false }
+        guard LocationStore.shared.isPersistent else {
+            settings.lastError = String(localized: "記録を開けなかったので、バックアップを送りませんでした。")
+            return false
+        }
         isRunning = true
         storage.setDate(Date(), "lastAttempt")
-        let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Wherebook backup")
+        let destination = settings.destination
+        let sending = Task {
+            switch destination {
+            case .googleDrive: try await self.sendToGoogleDrive(manual: manual)
+            case .iCloudDrive: try await self.saveToICloudDrive()
+            }
+        }
+        // When iOS's background time runs out, stop sending and give the time back at once. Otherwise iOS terminates
+        // the app, and recording stops until the next location notification. What was not sent goes with the next run
+        let backgroundTime = BackgroundTime()
+        backgroundTime.begin { sending.cancel() }
         defer {
             isRunning = false
             scheduleBackgroundRefresh()
-            if backgroundTask != .invalid {
-                UIApplication.shared.endBackgroundTask(backgroundTask)
-            }
+            backgroundTime.end()
         }
 
         do {
-            switch settings.destination {
-            case .googleDrive: try await sendToGoogleDrive(manual: manual)
-            case .iCloudDrive: try await saveToICloudDrive()
+            // Cancelling this run (the background refresh ran out of time) also stops the sending
+            try await withTaskCancellationHandler {
+                try await sending.value
+            } onCancel: {
+                sending.cancel()
             }
             settings.lastSuccess = Date()
             settings.lastError = nil
@@ -159,12 +196,28 @@ final class CloudBackupService: ObservableObject {
         let drive = GoogleDriveClient(auth: auth, session: session)
         let folder = try await resolveFolder(drive)
         let sendEverything = storage.string("completeFolderID") != folder
-        let months = Self.monthsToSend(oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything)
+        let months = Self.monthsToSend(
+            oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything, lastSuccess: settings.lastSuccess
+        )
+        var sent = SentFiles(storage: storage, place: folder)
         for month in months {
             try Task.checkCancellation()
-            let backup = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month)
-            guard !backup.points.isEmpty else { continue }
-            try await drive.upload(backup.fileData(), name: month.fileName, mimeType: "application/gzip", folder: folder)
+            // A month with no records here is left alone: nothing is written, so nothing can be lost
+            guard try !LocationBackup.make(from: LocationStore.shared.modelContext, month: month).points.isEmpty else { continue }
+            // Replacing the file would drop whatever it holds that this iPhone does not have (after moving to a new
+            // iPhone or reinstalling, or when another device backs up to the same folder). So when the file there is
+            // not the one this iPhone last sent, take its records in first. Drive's own SHA-256 of the file is compared
+            // with the SHA-256 of what was sent, so the usual run downloads nothing
+            let existing = try await drive.findFile(named: month.fileName, in: folder)
+            if let existing, Self.needsMerge(remoteChecksum: existing.sha256Checksum, sentChecksum: sent.checksum(of: month.fileName)) {
+                let remote = try await drive.download(id: existing.id, maxSize: LocationBackup.maxFileSize)
+                try takeIn(remote)
+            }
+            let data = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month).fileData()
+            try await drive.upload(
+                data, name: month.fileName, mimeType: "application/gzip", folder: folder, replacing: existing?.id
+            )
+            sent.setChecksum(Self.sha256Hex(data), of: month.fileName)
         }
         storage.set(folder, "completeFolderID")
     }
@@ -177,14 +230,40 @@ final class CloudBackupService: ObservableObject {
         if !sendEverything {
             sendEverything = try await !store.hasBackupFiles()
         }
-        let months = Self.monthsToSend(oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything)
+        let months = Self.monthsToSend(
+            oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything, lastSuccess: settings.lastSuccess
+        )
         for month in months {
             try Task.checkCancellation()
+            guard try !LocationBackup.make(from: LocationStore.shared.modelContext, month: month).points.isEmpty else { continue }
+            // As with Google Drive, take in what the file already holds before replacing it. The file is on this
+            // iPhone (iOS fetches it first if it was moved off to iCloud), so it is simply read every time
+            if let existing = try await store.read(name: month.fileName) {
+                try takeIn(existing)
+            }
             let backup = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month)
-            guard !backup.points.isEmpty else { continue }
             try await store.save(backup.fileData(), name: month.fileName)
         }
         storage.set(Self.iCloudCompleteMarker, "completeFolderID")
+    }
+
+    /// Add the records of a backup file found at the destination to the store (only the ones missing here).
+    /// A file that cannot be read as a backup is skipped: it is about to be replaced, and it has nothing to take
+    private func takeIn(_ fileData: Data) throws {
+        guard fileData.count <= LocationBackup.maxFileSize,
+              let backup = try? LocationBackup(fileData: fileData).sanitized().backup else { return }
+        _ = try LocationStore.shared.merge(backup)
+    }
+
+    /// Whether the file at the destination must be read before it is replaced: always, unless it is known to be
+    /// exactly what this iPhone last sent
+    nonisolated static func needsMerge(remoteChecksum: String?, sentChecksum: String?) -> Bool {
+        guard let remoteChecksum, let sentChecksum else { return true }
+        return remoteChecksum.lowercased() != sentChecksum.lowercased()
+    }
+
+    nonisolated static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The destination folder. A folder found before is reused while the path setting is unchanged,
@@ -256,5 +335,55 @@ final class CloudBackupService: ObservableObject {
             ? now.addingTimeInterval(Self.retryInterval)
             : settings.schedule.nextOccurrence(after: now)
         try? BGTaskScheduler.shared.submit(request)
+    }
+}
+
+/// The SHA-256 of each monthly file as this iPhone last sent it to one place (a Drive folder), kept in the settings.
+/// Sending to another place starts it empty, so every file found there is read before it is replaced
+struct SentFiles {
+    private let storage: SettingsStorage
+    private let place: String
+    private var checksums: [String: String]
+
+    init(storage: SettingsStorage, place: String) {
+        self.storage = storage
+        self.place = place
+        if storage.string("sentFilesPlace") == place, let text = storage.string("sentFiles"),
+           let saved = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) {
+            checksums = saved
+        } else {
+            checksums = [:]
+        }
+    }
+
+    func checksum(of name: String) -> String? { checksums[name] }
+
+    mutating func setChecksum(_ checksum: String, of name: String) {
+        checksums[name] = checksum
+        guard let data = try? JSONEncoder().encode(checksums) else { return }
+        storage.set(String(decoding: data, as: UTF8.self), "sentFiles")
+        storage.set(place, "sentFilesPlace")
+    }
+}
+
+/// Background time borrowed from iOS for one backup run, given back when the run ends or when iOS says it has run out
+@MainActor
+private final class BackgroundTime {
+    private var identifier = UIBackgroundTaskIdentifier.invalid
+
+    func begin(onExpiration: @escaping @MainActor () -> Void) {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Wherebook backup") { [weak self] in
+            // iOS calls this on the main thread
+            MainActor.assumeIsolated {
+                onExpiration()
+                self?.end()
+            }
+        }
+    }
+
+    func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
     }
 }

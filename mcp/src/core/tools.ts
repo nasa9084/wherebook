@@ -6,6 +6,7 @@ import type { LocationRepository } from "./repository";
 import { dayKey, formatDuration, formatTime, isValidTimeZone, nextDayStart, parseEndTime, parseTime } from "./time";
 
 export const SERVER_NAME = "wherebook";
+/** Must equal "version" in package.json (checked by test/core.test.ts); the release takes its tag from there */
 export const SERVER_VERSION = "0.1.0";
 
 export interface ToolOptions {
@@ -109,7 +110,7 @@ export function createMcpServer(repository: LocationRepository, options: ToolOpt
           }
         }
         return {
-          source: repository.store.description,
+          source: repository.store.kind,
           time_zone: zone,
           months: months.map((m) => ({ month: m.month, file: m.file.name, bytes: m.file.size })),
           first_point: first ? formatPoint(first, zone) : null,

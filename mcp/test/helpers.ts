@@ -27,6 +27,7 @@ export function backupFile(points: RawPoint[], gzip = true): Uint8Array {
 }
 
 export class MemoryStore implements BackupStore {
+  readonly kind = "memory";
   readonly description = "memory";
   reads = 0;
   constructor(readonly files: Map<string, Uint8Array>) {}

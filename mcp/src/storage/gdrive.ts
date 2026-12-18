@@ -34,6 +34,7 @@ export function serviceAccountFromJson(json: string): GoogleCredentials {
 
 /** The Wherebook backup folder in Google Drive, read with the Drive v3 API */
 export class GoogleDriveStore implements BackupStore {
+  readonly kind = "Google Drive";
   readonly description: string;
   private token?: { value: string; expiresAt: number };
   private signingKey?: Promise<CryptoKey>;

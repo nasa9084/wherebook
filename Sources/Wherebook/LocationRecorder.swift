@@ -103,7 +103,7 @@ final class LocationRecorder: NSObject, ObservableObject {
     // MARK: - "Down to the path taken" (iOS 17 CLLocationUpdate)
 
     /// Record when the device moves farther than this distance (m)
-    private static let movementThreshold: CLLocationDistance = 20
+    nonisolated static let movementThreshold: CLLocationDistance = 20
 
     /// A session for continuing to receive location in the background. Active only while it is held
     private var backgroundSession: CLBackgroundActivitySession?
@@ -145,13 +145,18 @@ final class LocationRecorder: NSObject, ObservableObject {
         recordFine(location)
     }
 
+    /// Whether `location` is a real move away from `anchor` (the last recorded fine point): farther than both
+    /// the movement threshold and its own error. Always true without an anchor
+    nonisolated static func isMovement(from anchor: CLLocation?, to location: CLLocation) -> Bool {
+        guard let anchor else { return true }
+        return location.distance(from: anchor) >= max(movementThreshold, location.horizontalAccuracy)
+    }
+
     /// Record a point of "down to the path taken", skipping points within the error of the previous one
     private func recordFine(_ location: CLLocation) {
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50 else { return }
         // Record only when farther from the previously recorded point than the error
-        if let anchor, location.distance(from: anchor) < max(Self.movementThreshold, location.horizontalAccuracy) {
-            return
-        }
+        guard Self.isMovement(from: anchor, to: location) else { return }
         anchor = location
         record(location)
     }
@@ -231,12 +236,13 @@ extension LocationRecorder: CLLocationManagerDelegate {
                     isStationary = false
                     self.manager.startUpdatingLocation()
                 }
-                // Standard updates and significant changes arrive here mixed. Precise ones are filtered as fine points,
-                // rough ones (significant changes) are kept as before
+                // Standard updates and significant changes arrive here mixed. Precise ones are filtered as fine points.
+                // Rough ones are kept only when they are a real move from the last fine point: indoors, a rough fix
+                // wanders by tens of metres while the device stays put, and each of those used to be recorded
                 for location in locations {
                     if location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50 {
                         recordFine(location)
-                    } else {
+                    } else if Self.isMovement(from: anchor, to: location) {
                         record(location)
                     }
                 }

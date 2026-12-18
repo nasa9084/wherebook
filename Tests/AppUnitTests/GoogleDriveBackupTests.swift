@@ -94,6 +94,69 @@ final class BackupMonthTests: LocationStoreTestCase {
         XCTAssertEqual(months, [BackupMonth(year: 2025, month: 12), BackupMonth(year: 2026, month: 1)])
     }
 
+    /// After months without a successful run (signed out, backup off), every month since the last success is sent
+    func testRunAfterALongPauseSendsEveryMonthSinceTheLastSuccess() {
+        let months = CloudBackupService.monthsToSend(
+            oldest: date(2024, 5, 1), now: date(2026, 1, 15), sendEverything: false,
+            lastSuccess: date(2025, 9, 20), calendar: utc
+        )
+        XCTAssertEqual(
+            months.map(\.fileName),
+            ["2025-09.json.gz", "2025-10.json.gz", "2025-11.json.gz", "2025-12.json.gz", "2026-01.json.gz"]
+        )
+        // A recent success changes nothing, and months before the oldest record are not sent
+        XCTAssertEqual(
+            CloudBackupService.monthsToSend(
+                oldest: date(2024, 5, 1), now: date(2026, 1, 15), sendEverything: false,
+                lastSuccess: date(2026, 1, 14), calendar: utc
+            ),
+            [BackupMonth(year: 2025, month: 12), BackupMonth(year: 2026, month: 1)]
+        )
+        XCTAssertEqual(
+            CloudBackupService.monthsToSend(
+                oldest: date(2025, 11, 3), now: date(2026, 1, 15), sendEverything: false,
+                lastSuccess: date(2025, 6, 1), calendar: utc
+            ).first,
+            BackupMonth(year: 2025, month: 11)
+        )
+    }
+
+    /// An import can add points to old months, so it clears the mark that every month has been sent
+    func testMarkIncompleteClearsTheCompleteMark() {
+        let storage = SettingsStorage(prefix: "cloudBackup")
+        let saved = storage.string("completeFolderID")
+        defer { storage.set(saved, "completeFolderID") }
+        storage.set("folder", "completeFolderID")
+        CloudBackupService.markIncomplete()
+        XCTAssertNil(storage.string("completeFolderID"))
+    }
+
+    /// The file at the destination is read before it is replaced, unless it is exactly what this iPhone last sent
+    func testFileIsMergedUnlessItIsTheOneLastSent() {
+        let sent = CloudBackupService.sha256Hex(Data("abc".utf8))
+        XCTAssertEqual(sent, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        XCTAssertFalse(CloudBackupService.needsMerge(remoteChecksum: sent, sentChecksum: sent))
+        XCTAssertFalse(CloudBackupService.needsMerge(remoteChecksum: sent.uppercased(), sentChecksum: sent))
+        // Another device wrote it, nothing was sent from here yet, or Drive gave no checksum
+        XCTAssertTrue(CloudBackupService.needsMerge(remoteChecksum: "00", sentChecksum: sent))
+        XCTAssertTrue(CloudBackupService.needsMerge(remoteChecksum: sent, sentChecksum: nil))
+        XCTAssertTrue(CloudBackupService.needsMerge(remoteChecksum: nil, sentChecksum: sent))
+    }
+
+    /// What was sent is remembered per place: another folder starts with nothing known
+    func testSentFilesAreRememberedPerPlace() {
+        let storage = SettingsStorage(prefix: "cloudBackupTest")
+        defer {
+            storage.set(nil, "sentFiles")
+            storage.set(nil, "sentFilesPlace")
+        }
+        var sent = SentFiles(storage: storage, place: "folderA")
+        XCTAssertNil(sent.checksum(of: "2026-01.json.gz"))
+        sent.setChecksum("aa", of: "2026-01.json.gz")
+        XCTAssertEqual(SentFiles(storage: storage, place: "folderA").checksum(of: "2026-01.json.gz"), "aa")
+        XCTAssertNil(SentFiles(storage: storage, place: "folderB").checksum(of: "2026-01.json.gz"))
+    }
+
     func testFirstRunToAFolderSendsEveryMonth() {
         let months = CloudBackupService.monthsToSend(
             oldest: date(2025, 11, 20), now: date(2026, 1, 15), sendEverything: true, calendar: utc

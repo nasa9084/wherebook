@@ -1,6 +1,8 @@
 /** A place where Wherebook's monthly backup files are kept */
 export interface BackupStore {
-  /** Human-readable description for logs and the coverage tool, without secrets */
+  /** The kind of storage, for the coverage tool's answer (no identifiers) */
+  readonly kind: string;
+  /** Human-readable description for the server's own log, without secrets */
   readonly description: string;
   /** Every file in the backup location (the caller picks out the monthly ones) */
   list(): Promise<StoredFile[]>;

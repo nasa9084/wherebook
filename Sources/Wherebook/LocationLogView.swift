@@ -31,6 +31,15 @@ struct LocationLogView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                // The store could not be opened: this launch's records are lost when the app quits, so say it up front
+                if let status = LocationStore.shared.openStatusText {
+                    Label(status, systemImage: "exclamationmark.triangle.fill")
+                        .font(.lineSeed(.footnote))
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                }
                 Picker("調べ方", selection: $tab) {
                     ForEach(Tab.allCases, id: \.self) { tab in
                         Text(tab.title).tag(tab)

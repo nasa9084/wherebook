@@ -1413,6 +1413,22 @@
         }
       }
     },
+    "処理しています…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "処理しています…"
+          }
+        }
+      }
+    },
     "制限あり" : {
       "localizations" : {
         "en" : {
@@ -2069,6 +2085,22 @@
         }
       }
     },
+    "記録を開けなかったので、バックアップを送りませんでした。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The records could not be opened, so the backup was not sent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を開けなかったので、バックアップを送りませんでした。"
+          }
+        }
+      }
+    },
     "記録を開けませんでした（%@）。この起動の間は、メモリの中だけに記録します。" : {
       "localizations" : {
         "en" : {
@@ -2145,6 +2177,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "許可を求める"
+          }
+        }
+      }
+    },
+    "誤差 不明・アプリを閉じている間に記録" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accuracy unknown · Recorded while the app was closed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誤差 不明・アプリを閉じている間に記録"
+          }
+        }
+      }
+    },
+    "誤差 不明・アプリを開いている間に記録" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accuracy unknown · Recorded while the app was open"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誤差 不明・アプリを開いている間に記録"
           }
         }
       }
