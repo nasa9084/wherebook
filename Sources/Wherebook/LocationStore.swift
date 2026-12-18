@@ -73,14 +73,16 @@ final class LocationStore {
     }
 
     /// An explanation when the store could not be opened (shown on the settings screen). nil if there is no problem
-    var openStatusText: String? { openStatus?.text }
+    var statusText: String? { (openStatus ?? saveStatus)?.text }
     /// Whether records are saved to the device. false when the store could not be opened and this launch records in memory only
     var isPersistent: Bool { openStatus == nil }
     private let openStatus: LocationStoreOpener.Status?
+    /// Set while the last save has not gone through, cleared by the next save that does
+    private(set) var saveStatus: LocationStoreOpener.Status?
 
     /// For use from backup (LocationBackup.swift)
     var modelContext: ModelContext { container.mainContext }
-    private var lastPointDate: Date?
+    private var lastPoint: CLLocation?
 
     private init() {
         // Open the store in the app-only place (LocationStoreOpener.swift).
@@ -104,16 +106,36 @@ final class LocationStore {
 
     // MARK: - Recording
 
+    /// Save, and remember a failure so that the screens can say so. What could not be saved stays in the context,
+    /// so the next save writes it too
+    private func save() {
+        do {
+            try context.save()
+            saveStatus = nil
+        } catch {
+            saveStatus = .saveFailed(LocationStoreOpener.cause(of: error))
+        }
+    }
+
+    /// Whether `location` repeats `last`: within a few seconds of it and no farther from it than the movement threshold
+    /// and its own error. iOS can deliver the same place twice in a row (a visit and a large movement, or the last
+    /// location again right after a relaunch); points that are close in time but apart in place are a fast move and are kept
+    nonisolated static func isDuplicate(_ location: CLLocation, of last: CLLocation?) -> Bool {
+        guard let last else { return false }
+        guard abs(location.timestamp.timeIntervalSince(last.timestamp)) < 5 else { return false }
+        return location.distance(from: last) < max(LocationRecorder.movementThreshold, location.horizontalAccuracy)
+    }
+
     func add(_ location: CLLocation) {
-        // Notifications for the same place can arrive in succession, so discard those within a few seconds.
         // Right after the app is relaunched iOS delivers the same location as last time again, so also compare with the last saved point
-        if lastPointDate == nil {
-            lastPointDate = recentPoints(limit: 1).first?.timestamp
+        if lastPoint == nil, let saved = recentPoints(limit: 1).first {
+            lastPoint = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: saved.latitude, longitude: saved.longitude),
+                altitude: 0, horizontalAccuracy: saved.accuracy, verticalAccuracy: -1, timestamp: saved.timestamp
+            )
         }
-        if let lastPointDate, abs(location.timestamp.timeIntervalSince(lastPointDate)) < 5 {
-            return
-        }
-        lastPointDate = location.timestamp
+        if Self.isDuplicate(location, of: lastPoint) { return }
+        lastPoint = location
         context.insert(LocationPoint(
             timestamp: location.timestamp,
             latitude: location.coordinate.latitude,
@@ -121,7 +143,7 @@ final class LocationStore {
             accuracy: location.horizontalAccuracy,
             recordedInBackground: UIApplication.shared.applicationState != .active
         ))
-        try? context.save()
+        save()
     }
 
     // MARK: - Search
@@ -183,12 +205,12 @@ final class LocationStore {
     func deleteAll() {
         try? context.delete(model: LocationPoint.self)
         try? context.delete(model: StayVisit.self)
-        try? context.save()
+        save()
     }
 
     func delete(before date: Date) {
         try? context.delete(model: LocationPoint.self, where: #Predicate<LocationPoint> { $0.timestamp < date })
-        try? context.save()
+        save()
     }
 }
 

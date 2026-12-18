@@ -200,9 +200,10 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
     /// Use well-separated times for each test (the store remembers the time of the last saved point)
     private static var day = 0
 
-    private func location(at date: Date) -> CLLocation {
+    private func location(at date: Date, north meters: Double = 0, accuracy: Double = 10) -> CLLocation {
         CLLocation(
-            coordinate: coordinate(north: 0), altitude: 0, horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: date
+            coordinate: coordinate(north: meters), altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: 10,
+            timestamp: date
         )
     }
 
@@ -211,13 +212,32 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
         return Date(timeIntervalSince1970: 1_800_000_000 + Double(Self.day) * 86_400)
     }
 
-    func testPointsWithinFiveSecondsAreDropped() {
+    func testSamePlaceWithinFiveSecondsIsDropped() {
         let start = uniqueBase()
         store.add(location(at: start))
         store.add(location(at: start.addingTimeInterval(3)))
         XCTAssertEqual(store.pointCount, 1)
         store.add(location(at: start.addingTimeInterval(10)))
         XCTAssertEqual(store.pointCount, 2)
+    }
+
+    /// At speed the points of "down to the path taken" are 20 m apart and less than five seconds apart: all are kept
+    func testFastMoveWithinFiveSecondsIsKept() {
+        let start = uniqueBase()
+        store.add(location(at: start))
+        store.add(location(at: start.addingTimeInterval(1), north: 25))
+        store.add(location(at: start.addingTimeInterval(2), north: 50))
+        XCTAssertEqual(store.pointCount, 3)
+    }
+
+    /// A rough fix within its own error of the last point is the same place, however far apart the coordinates look
+    func testDuplicateAllowsForTheErrorOfTheNewPoint() {
+        let start = uniqueBase()
+        let last = location(at: start)
+        XCTAssertTrue(LocationStore.isDuplicate(location(at: start.addingTimeInterval(2), north: 300, accuracy: 500), of: last))
+        XCTAssertFalse(LocationStore.isDuplicate(location(at: start.addingTimeInterval(2), north: 300, accuracy: 100), of: last))
+        XCTAssertFalse(LocationStore.isDuplicate(location(at: start.addingTimeInterval(5), north: 0), of: last))
+        XCTAssertFalse(LocationStore.isDuplicate(last, of: nil))
     }
 
     func testDeleteBefore() {
@@ -264,5 +284,69 @@ final class LocationRecorderMovementTests: XCTestCase {
         // A rough fix (80 m error) 60 m away is within its own error: the device may not have moved
         XCTAssertFalse(LocationRecorder.isMovement(from: anchor, to: location(north: 60, accuracy: 80)))
         XCTAssertTrue(LocationRecorder.isMovement(from: anchor, to: location(north: 120, accuracy: 80)))
+    }
+}
+
+/// Telling why the records could not be opened or saved
+@MainActor
+final class LocationStoreCauseTests: XCTestCase {
+    private typealias Opener = LocationStoreOpener
+
+    private let plenty: Int64 = 5 * 1024 * 1024 * 1024
+    private let someError = NSError(domain: "SwiftData.SwiftDataError", code: 1)
+
+    private func circumstances(
+        free: Int64?, unlocked: Bool = true, readable: Bool = true
+    ) -> LocationStoreOpener.Circumstances {
+        LocationStoreOpener.Circumstances(freeBytes: free, isProtectedDataAvailable: unlocked, isStoreReadable: readable)
+    }
+
+    func testLittleFreeSpaceIsOutOfSpaceWhateverTheError() {
+        XCTAssertEqual(Opener.cause(of: someError, circumstances: circumstances(free: 1024)), .outOfSpace)
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: Opener.lowSpaceBytes)),
+            .other("SwiftData.SwiftDataError 1")
+        )
+    }
+
+    func testDiskFullErrorsAreOutOfSpaceEvenWhenFreeSpaceIsUnknown() {
+        let cocoa = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)
+        let posix = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let sqliteKey = NSError(domain: NSCocoaErrorDomain, code: 134_030, userInfo: ["NSSQLiteErrorDomain": 13])
+        let nested = NSError(domain: NSCocoaErrorDomain, code: 134_030, userInfo: [
+            NSUnderlyingErrorKey: NSError(domain: "NSSQLiteErrorDomain", code: 13),
+        ])
+        for error in [cocoa, posix, sqliteKey, nested] {
+            XCTAssertEqual(Opener.cause(of: error, circumstances: circumstances(free: nil)), .outOfSpace, "\(error)")
+        }
+        // Another SQLite code is not "full"
+        let ioError = NSError(domain: NSCocoaErrorDomain, code: 134_030, userInfo: ["NSSQLiteErrorDomain": 10])
+        XCTAssertEqual(
+            Opener.cause(of: ioError, circumstances: circumstances(free: plenty)), .other("NSCocoaErrorDomain 134030")
+        )
+    }
+
+    /// "Locked" needs both signs: the device is locked and the store cannot be read
+    func testLockedNeedsBothTheLockAndAnUnreadableStore() {
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: plenty, unlocked: false, readable: false)),
+            .locked
+        )
+        // Locked, but the store is readable (unlocked once since the restart): the lock is not the cause
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: plenty, unlocked: false, readable: true)),
+            .other("SwiftData.SwiftDataError 1")
+        )
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: plenty, unlocked: true, readable: false)),
+            .other("SwiftData.SwiftDataError 1")
+        )
+    }
+
+    func testEachCauseHasItsOwnText() {
+        let causes: [LocationStoreOpener.Cause] = [.outOfSpace, .locked, .other("X 1")]
+        let texts = causes.map { Opener.Status.openFailed($0).text } + causes.map { Opener.Status.saveFailed($0).text }
+        XCTAssertEqual(Set(texts).count, 6)
+        XCTAssertTrue(Opener.Status.saveFailed(.other("X 1")).text.contains("X 1"))
     }
 }
