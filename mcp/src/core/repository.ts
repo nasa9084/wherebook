@@ -95,14 +95,6 @@ export class LocationRepository {
     result.sort((a, b) => a.t - b.t);
     return dedupe(result);
   }
-
-  /** Every point in every file (for searches over all time) */
-  async allPoints(): Promise<Point[]> {
-    const months = await Promise.all((await this.months()).map((m) => this.pointsOfMonth(m)));
-    const result = months.flat();
-    result.sort((a, b) => a.t - b.t);
-    return dedupe(result);
-  }
 }
 
 /** Points with the same millisecond are the same record (as the app's import treats them) */

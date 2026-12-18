@@ -7,7 +7,7 @@ import { dayKey, formatDuration, formatTime, isValidTimeZone, nextDayStart, pars
 
 export const SERVER_NAME = "wherebook";
 /** Must equal "version" in package.json (checked by test/core.test.ts); the release takes its tag from there */
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.1.1";
 
 export interface ToolOptions {
   /** IANA time zone for dates without an offset and for the times in answers */
@@ -15,6 +15,24 @@ export interface ToolOptions {
 }
 
 const DAY_MS = 86_400_000;
+/** How far back find_visits looks when no start is given */
+export const DEFAULT_VISIT_DAYS = 30;
+
+/**
+ * The period find_visits searches. Every month the period touches is read into memory, so the period is short
+ * unless the caller asks for more: without a start it is the DEFAULT_VISIT_DAYS days up to the end, and without
+ * an end it runs up to now (plus a day, for points the clock of the phone puts slightly ahead)
+ */
+export function visitSearchRange(
+  startMs: number | undefined,
+  endMs: number | undefined,
+  nowMs: number,
+): { startMs: number; endMs: number } {
+  const end = endMs ?? nowMs + DAY_MS;
+  const start = startMs ?? (endMs ?? nowMs) - DEFAULT_VISIT_DAYS * DAY_MS;
+  if (start > end) throw new Error("start must be before end");
+  return { startMs: start, endMs: end };
+}
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 const km = (meters: number) => round(meters / 1000, 2);
 
@@ -252,7 +270,7 @@ export function createMcpServer(repository: LocationRepository, options: ToolOpt
     {
       title: "When was I at this place",
       description:
-        "Each time the recorded points came within radius_m of a place, newest first. Without start and end, searches all history.",
+        "Each time the recorded points came within radius_m of a place, newest first. Without start, searches only the 30 days up to end (up to now without end): give start to search a longer period, however long. The answer says which period was searched.",
       inputSchema: {
         lat: z.number().min(-90).max(90).describe("Latitude of the place"),
         lon: z.number().min(-180).max(180).describe("Longitude of the place"),
@@ -268,13 +286,16 @@ export function createMcpServer(repository: LocationRepository, options: ToolOpt
     ({ lat, lon, radius_m, start, end, limit, max_accuracy_m, time_zone }) =>
       run(async () => {
         const zone = zoneOf(time_zone);
-        const all =
-          start || end
-            ? await repository.points(start ? parseTime(start, zone) : 0, end ? parseEndTime(end, zone) : Date.now() + DAY_MS)
-            : await repository.allPoints();
+        const range = visitSearchRange(
+          start ? parseTime(start, zone) : undefined,
+          end ? parseEndTime(end, zone) : undefined,
+          Date.now(),
+        );
+        const all = await repository.points(range.startMs, range.endMs);
         const points = all.filter((p) => p.acc <= (max_accuracy_m ?? 500));
         const visits = findVisits(points, { lat, lon }, radius_m ?? 200).reverse();
         return {
+          searched: { start: formatTime(range.startMs, zone), end: formatTime(range.endMs, zone) },
           total_visits: visits.length,
           visits: visits.slice(0, limit ?? 50).map((v) => ({
             arrival: formatTime(v.arrival, zone),

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decodeBackup, monthOfFileName } from "../src/core/format";
 import { detectStays, distanceMeters, downsample, findVisits, pathLengthMeters, pointsAround } from "../src/core/geo";
 import { LocationRepository } from "../src/core/repository";
-import { SERVER_VERSION } from "../src/core/tools";
+import { DEFAULT_VISIT_DAYS, SERVER_VERSION, visitSearchRange } from "../src/core/tools";
 import { dayKey, formatTime, parseEndTime, parseTime, utcMonthsBetween } from "../src/core/time";
 import { backupFile, jst, MemoryStore } from "./helpers";
 
@@ -155,7 +155,6 @@ describe("repository", () => {
     await repository.points(start, start + 86_400_000);
     expect(store.reads).toBe(1);
     expect((await repository.months()).map((m) => m.file.name)).toEqual(["2026-10.json.gz", "2026-12.json.gz"]);
-    expect(await repository.allPoints()).toHaveLength(2);
   });
 });
 
@@ -163,5 +162,30 @@ describe("version", () => {
   it("is the one in package.json, which the release tags", () => {
     const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
     expect(SERVER_VERSION).toBe(manifest.version);
+  });
+});
+
+describe("the period find_visits searches", () => {
+  const DAY = 86_400_000;
+  const now = Date.UTC(2026, 11, 18, 3);
+
+  it("is the last 30 days up to now when neither start nor end is given", () => {
+    expect(DEFAULT_VISIT_DAYS).toBe(30);
+    expect(visitSearchRange(undefined, undefined, now)).toEqual({ startMs: now - 30 * DAY, endMs: now + DAY });
+  });
+
+  it("is the 30 days up to end when only end is given", () => {
+    const end = Date.UTC(2024, 5, 1);
+    expect(visitSearchRange(undefined, end, now)).toEqual({ startMs: end - 30 * DAY, endMs: end });
+  });
+
+  it("is as long as the caller asks for when start is given", () => {
+    const start = Date.UTC(2015, 0, 1);
+    expect(visitSearchRange(start, undefined, now)).toEqual({ startMs: start, endMs: now + DAY });
+    expect(visitSearchRange(start, now, now)).toEqual({ startMs: start, endMs: now });
+  });
+
+  it("refuses a start after the end", () => {
+    expect(() => visitSearchRange(now, now - DAY, now)).toThrow("start must be before end");
   });
 });

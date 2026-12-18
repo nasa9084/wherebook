@@ -15,7 +15,7 @@ It runs in two places from the same code:
 | `get_track` | The points between two times (thinned to `max_points`), the distance travelled and the bounding box |
 | `find_stays` | Places stayed at for a while (points within `radius_m` for at least `min_minutes`) |
 | `get_daily_summary` | Per day: points, distance, first and last point, bounding box, stays |
-| `find_visits` | Every time the points came near a given place, newest first |
+| `find_visits` | Every time the points came near a given place, newest first. Searches the last 30 days unless `start` says otherwise |
 | `get_location_at` | The recorded points just before and after a given time |
 
 Times can be given as ISO 8601 with an offset, a local date-time, or a date (read in `TIME_ZONE`); answers use ISO 8601 with the offset of `TIME_ZONE`. Points with poor accuracy (worse than 500 m by default) are left out of distances and stays.
@@ -50,7 +50,7 @@ The service account can only see what is shared with it. Instead of a service ac
 docker run --rm -p 8080:8080 \
   -e STORAGE=s3 -e S3_ENDPOINT=... -e S3_BUCKET=... -e S3_ACCESS_KEY_ID=... -e S3_SECRET_ACCESS_KEY=... \
   -e TIME_ZONE=Asia/Tokyo -e MCP_AUTH_TOKEN=$(openssl rand -hex 32) \
-  ghcr.io/nasa9084/wherebook-mcp:0.1.0
+  ghcr.io/nasa9084/wherebook-mcp:0.1.1
 ```
 
 The MCP endpoint is `http://<host>:8080/mcp` (Streamable HTTP, stateless); `/healthz` answers `ok`.
