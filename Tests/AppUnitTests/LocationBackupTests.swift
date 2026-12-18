@@ -96,8 +96,7 @@ final class LocationBackupTests: LocationStoreTestCase {
     func testTruncatedGzipIsNotBackup() throws {
         let data = try backup().fileData()
         assertNotBackup(data.prefix(12), "ヘッダだけ")
-        // That it cannot be read is conveyed (no crash), but Compression's invalidData comes out as is, not notBackup.
-        // The screen shows "Could not read: <iOS's English error message>"
+        // Cut off in the middle: told in this app's words (notBackup), not as Compression's own error
         assertNotBackup(data.prefix(data.count / 2), "途中まで")
         assertNotBackup(data.dropLast(8), "最後の 8 バイトなし")
     }

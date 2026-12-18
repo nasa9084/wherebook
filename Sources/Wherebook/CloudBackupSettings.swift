@@ -251,8 +251,10 @@ struct CloudBackupSettingsView: View {
                 switch settings.destination {
                 case .googleDrive:
                     Text("記録を月ごとのファイル（「2026-12.json.gz」など）にして、Google Drive の指定したフォルダへ送ります。そのフォルダに初めて送るときはすべての月を、それからは今月と先月のファイルを送るたびに新しくします。「今すぐバックアップ」は Wi-Fi の設定にかかわらず送ります。")
+                        + Text("月は協定世界時（UTC）で区切ります。")
                 case .iCloudDrive:
                     Text("記録を月ごとのファイル（「2026-12.json.gz」など）にして、iCloud Drive の「Wherebook」フォルダに保存します。初めて保存するときと、フォルダが空のときはすべての月を、それからは今月と先月のファイルを保存するたびに新しくします。")
+                        + Text("月は協定世界時（UTC）で区切ります。")
                 }
             }
 
