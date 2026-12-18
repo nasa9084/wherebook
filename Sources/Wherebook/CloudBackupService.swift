@@ -271,10 +271,9 @@ final class CloudBackupService: ObservableObject {
         }
         // Records taken in can belong to months this run did not write (older than the oldest record was, or a
         // neighbouring month of a file split in local time). Then every month goes again next time; that run finds
-        // its own files there and reads nothing it does not have to
-        if takenIn == 0 {
-            storage.set(destination.place, "completeFolderID")
-        }
+        // its own files there and reads nothing it does not have to. The mark is cleared, not just left unset: an
+        // earlier run may have set it
+        storage.set(takenIn == 0 ? destination.place : nil, "completeFolderID")
     }
 
     /// Add the records of a backup file found at the destination to the store (only the ones missing here).
