@@ -3,13 +3,13 @@ import XCTest
 
 final class ICloudBackupTests: XCTestCase {
     func testBackupFileNames() {
-        XCTAssertTrue(ICloudBackupStore.isBackupFileName("2026-12.json.gz"))
+        XCTAssertTrue(BackupFile.isBackupFileName("2026-12.json.gz"))
         // A file in iCloud that is not downloaded to this device
-        XCTAssertTrue(ICloudBackupStore.isBackupFileName(".2026-01.json.gz.icloud"))
-        XCTAssertFalse(ICloudBackupStore.isBackupFileName(".DS_Store"))
-        XCTAssertFalse(ICloudBackupStore.isBackupFileName("wherebook-2026-12-08.json"))
-        XCTAssertFalse(ICloudBackupStore.isBackupFileName("2026-12.json.gz.tmp"))
-        XCTAssertFalse(ICloudBackupStore.isBackupFileName("2026-12.json.gz.icloud"))
+        XCTAssertTrue(BackupFile.isBackupFileName(".2026-01.json.gz.icloud"))
+        XCTAssertFalse(BackupFile.isBackupFileName(".DS_Store"))
+        XCTAssertFalse(BackupFile.isBackupFileName("wherebook-2026-12-08.json"))
+        XCTAssertFalse(BackupFile.isBackupFileName("2026-12.json.gz.tmp"))
+        XCTAssertFalse(BackupFile.isBackupFileName("2026-12.json.gz.icloud"))
     }
 
     func testContainerMatchesEntitlements() throws {

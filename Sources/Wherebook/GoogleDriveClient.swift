@@ -32,6 +32,7 @@ struct GoogleDriveClient {
 
     private struct FileList: Decodable {
         let files: [File]
+        let nextPageToken: String?
     }
 
     private struct ErrorBody: Decodable {
@@ -86,6 +87,31 @@ struct GoogleDriveClient {
         ]
         let list: FileList = try await send(URLRequest(url: components.url!))
         return list.files.first
+    }
+
+    /// The files (not folders) in `parent`, with the checksum of their contents
+    func files(in parent: String) async throws -> [File] {
+        var files: [File] = []
+        var pageToken: String?
+        repeat {
+            var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
+            components.queryItems = [
+                URLQueryItem(
+                    name: "q",
+                    value: "'\(Self.escape(parent))' in parents and trashed = false and mimeType != '\(Self.folderMimeType)'"
+                ),
+                URLQueryItem(name: "spaces", value: "drive"),
+                URLQueryItem(name: "fields", value: "nextPageToken,files(id,name,sha256Checksum)"),
+                URLQueryItem(name: "pageSize", value: "1000"),
+            ]
+            if let pageToken {
+                components.queryItems?.append(URLQueryItem(name: "pageToken", value: pageToken))
+            }
+            let list: FileList = try await send(URLRequest(url: components.url!))
+            files += list.files
+            pageToken = list.nextPageToken
+        } while pageToken != nil
+        return files
     }
 
     private func createFolder(named name: String, in parent: String) async throws -> String {
