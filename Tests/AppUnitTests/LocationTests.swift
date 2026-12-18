@@ -200,9 +200,10 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
     /// Use well-separated times for each test (the store remembers the time of the last saved point)
     private static var day = 0
 
-    private func location(at date: Date) -> CLLocation {
+    private func location(at date: Date, north meters: Double = 0, accuracy: Double = 10) -> CLLocation {
         CLLocation(
-            coordinate: coordinate(north: 0), altitude: 0, horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: date
+            coordinate: coordinate(north: meters), altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: 10,
+            timestamp: date
         )
     }
 
@@ -211,13 +212,32 @@ final class LocationStoreRecordingTests: LocationStoreTestCase {
         return Date(timeIntervalSince1970: 1_800_000_000 + Double(Self.day) * 86_400)
     }
 
-    func testPointsWithinFiveSecondsAreDropped() {
+    func testSamePlaceWithinFiveSecondsIsDropped() {
         let start = uniqueBase()
         store.add(location(at: start))
         store.add(location(at: start.addingTimeInterval(3)))
         XCTAssertEqual(store.pointCount, 1)
         store.add(location(at: start.addingTimeInterval(10)))
         XCTAssertEqual(store.pointCount, 2)
+    }
+
+    /// At speed the points of "down to the path taken" are 20 m apart and less than five seconds apart: all are kept
+    func testFastMoveWithinFiveSecondsIsKept() {
+        let start = uniqueBase()
+        store.add(location(at: start))
+        store.add(location(at: start.addingTimeInterval(1), north: 25))
+        store.add(location(at: start.addingTimeInterval(2), north: 50))
+        XCTAssertEqual(store.pointCount, 3)
+    }
+
+    /// A rough fix within its own error of the last point is the same place, however far apart the coordinates look
+    func testDuplicateAllowsForTheErrorOfTheNewPoint() {
+        let start = uniqueBase()
+        let last = location(at: start)
+        XCTAssertTrue(LocationStore.isDuplicate(location(at: start.addingTimeInterval(2), north: 300, accuracy: 500), of: last))
+        XCTAssertFalse(LocationStore.isDuplicate(location(at: start.addingTimeInterval(2), north: 300, accuracy: 100), of: last))
+        XCTAssertFalse(LocationStore.isDuplicate(location(at: start.addingTimeInterval(5), north: 0), of: last))
+        XCTAssertFalse(LocationStore.isDuplicate(last, of: nil))
     }
 
     func testDeleteBefore() {

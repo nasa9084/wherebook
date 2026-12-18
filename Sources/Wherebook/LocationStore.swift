@@ -80,7 +80,7 @@ final class LocationStore {
 
     /// For use from backup (LocationBackup.swift)
     var modelContext: ModelContext { container.mainContext }
-    private var lastPointDate: Date?
+    private var lastPoint: CLLocation?
 
     private init() {
         // Open the store in the app-only place (LocationStoreOpener.swift).
@@ -104,16 +104,25 @@ final class LocationStore {
 
     // MARK: - Recording
 
+    /// Whether `location` repeats `last`: within a few seconds of it and no farther from it than the movement threshold
+    /// and its own error. iOS can deliver the same place twice in a row (a visit and a large movement, or the last
+    /// location again right after a relaunch); points that are close in time but apart in place are a fast move and are kept
+    nonisolated static func isDuplicate(_ location: CLLocation, of last: CLLocation?) -> Bool {
+        guard let last else { return false }
+        guard abs(location.timestamp.timeIntervalSince(last.timestamp)) < 5 else { return false }
+        return location.distance(from: last) < max(LocationRecorder.movementThreshold, location.horizontalAccuracy)
+    }
+
     func add(_ location: CLLocation) {
-        // Notifications for the same place can arrive in succession, so discard those within a few seconds.
         // Right after the app is relaunched iOS delivers the same location as last time again, so also compare with the last saved point
-        if lastPointDate == nil {
-            lastPointDate = recentPoints(limit: 1).first?.timestamp
+        if lastPoint == nil, let saved = recentPoints(limit: 1).first {
+            lastPoint = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: saved.latitude, longitude: saved.longitude),
+                altitude: 0, horizontalAccuracy: saved.accuracy, verticalAccuracy: -1, timestamp: saved.timestamp
+            )
         }
-        if let lastPointDate, abs(location.timestamp.timeIntervalSince(lastPointDate)) < 5 {
-            return
-        }
-        lastPointDate = location.timestamp
+        if Self.isDuplicate(location, of: lastPoint) { return }
+        lastPoint = location
         context.insert(LocationPoint(
             timestamp: location.timestamp,
             latitude: location.coordinate.latitude,
