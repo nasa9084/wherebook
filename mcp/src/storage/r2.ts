@@ -13,6 +13,7 @@ export interface R2BucketLike {
 
 /** An R2 bucket bound to the Worker. No keys needed */
 export class R2Store implements BackupStore {
+  readonly kind = "R2";
   readonly description: string;
   private readonly prefix: string;
 

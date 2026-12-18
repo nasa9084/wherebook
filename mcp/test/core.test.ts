@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decodeBackup, monthOfFileName } from "../src/core/format";
 import { detectStays, distanceMeters, downsample, findVisits, pathLengthMeters, pointsAround } from "../src/core/geo";
 import { LocationRepository } from "../src/core/repository";
+import { SERVER_VERSION } from "../src/core/tools";
 import { dayKey, formatTime, parseEndTime, parseTime, utcMonthsBetween } from "../src/core/time";
 import { backupFile, jst, MemoryStore } from "./helpers";
 
@@ -154,5 +156,12 @@ describe("repository", () => {
     expect(store.reads).toBe(1);
     expect((await repository.months()).map((m) => m.file.name)).toEqual(["2026-10.json.gz", "2026-12.json.gz"]);
     expect(await repository.allPoints()).toHaveLength(2);
+  });
+});
+
+describe("version", () => {
+  it("is the one in package.json, which the release tags", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    expect(SERVER_VERSION).toBe(manifest.version);
   });
 });

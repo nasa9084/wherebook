@@ -17,6 +17,7 @@ export interface S3Options {
 
 /** Any S3-compatible storage (Cloudflare R2, AWS S3, MinIO, ...), signed with SigV4 */
 export class S3Store implements BackupStore {
+  readonly kind = "S3-compatible storage";
   readonly description: string;
   private readonly client: AwsClient;
   private readonly base: string;
