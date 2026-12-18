@@ -208,6 +208,7 @@ final class CloudBackupService: ObservableObject {
         }
     }
 
+    /// Send to the Google Drive folder chosen in the settings
     private func sendToGoogleDrive(manual: Bool) async throws {
         let configuration = URLSessionConfiguration.ephemeral
         let cellularAllowed = manual || !settings.wifiOnly
@@ -219,76 +220,69 @@ final class CloudBackupService: ObservableObject {
 
         let drive = GoogleDriveClient(auth: auth, session: session)
         let folder = try await resolveFolder(drive)
-        Self.migrateMonthBoundary(storage: storage)
-        var takenIn = 0
-        let sendEverything = storage.string("completeFolderID") != folder
-        let months = Self.monthsToSend(
-            oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything, lastSuccess: settings.lastSuccess
+        try await Self.send(
+            to: GoogleDriveDestination(drive: drive, folder: folder),
+            store: LocationStore.shared, storage: storage, lastSuccess: settings.lastSuccess
         )
-        var sent = SentFiles(storage: storage, place: folder)
-        for month in months {
-            try Task.checkCancellation()
-            // A month with no records here is left alone: nothing is written, so nothing can be lost
-            guard try !LocationBackup.make(from: LocationStore.shared.modelContext, month: month).points.isEmpty else { continue }
-            // Replacing the file would drop whatever it holds that this iPhone does not have (after moving to a new
-            // iPhone or reinstalling, or when another device backs up to the same folder). So when the file there is
-            // not the one this iPhone last sent, take its records in first. Drive's own SHA-256 of the file is compared
-            // with the SHA-256 of what was sent, so the usual run downloads nothing
-            let existing = try await drive.findFile(named: month.fileName, in: folder)
-            if let existing, Self.needsMerge(remoteChecksum: existing.sha256Checksum, sentChecksum: sent.checksum(of: month.fileName)) {
-                let remote = try await drive.download(id: existing.id, maxSize: LocationBackup.maxFileSize)
-                takenIn += try takeIn(remote)
-            }
-            let data = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month).fileData()
-            try await drive.upload(
-                data, name: month.fileName, mimeType: "application/gzip", folder: folder, replacing: existing?.id
-            )
-            sent.setChecksum(Self.sha256Hex(data), of: month.fileName)
-        }
-        // Records taken in can belong to months this run did not write (older than the oldest record was, or a
-        // neighbouring month of a file split in local time). Then every month goes again next time; that run finds
-        // its own files there and downloads nothing
-        if takenIn == 0 {
-            storage.set(folder, "completeFolderID")
-        }
     }
 
     /// Write the monthly files to iCloud Drive › Wherebook. iOS uploads them afterwards
     private func saveToICloudDrive() async throws {
         let store = try await ICloudBackupStore.open()
-        Self.migrateMonthBoundary(storage: storage)
-        var takenIn = 0
-        // Everything again if the last complete run went elsewhere, or if the folder was emptied
-        var sendEverything = storage.string("completeFolderID") != Self.iCloudCompleteMarker
-        if !sendEverything {
-            sendEverything = try await !store.hasBackupFiles()
-        }
-        let months = Self.monthsToSend(
-            oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything, lastSuccess: settings.lastSuccess
+        try await Self.send(
+            to: ICloudDriveDestination(store: store),
+            store: LocationStore.shared, storage: storage, lastSuccess: settings.lastSuccess
         )
+    }
+
+    /// The sending itself, the same for every destination: choose the months, take in what each file at the
+    /// destination holds that this iPhone does not, then replace the file with this iPhone's records of that month.
+    /// `storage` keeps where every month was last sent ("completeFolderID") and what was sent there (`SentFiles`)
+    static func send(
+        to destination: some BackupDestination, store: LocationStore, storage: SettingsStorage,
+        lastSuccess: Date?, now: Date = Date()
+    ) async throws {
+        migrateMonthBoundary(storage: storage)
+        let files = try await destination.backupFiles()
+        // Everything again if the last complete run went elsewhere, or if the folder was emptied
+        let sendEverything = storage.string("completeFolderID") != destination.place || files.isEmpty
+        let months = monthsToSend(oldest: store.oldestDate, now: now, sendEverything: sendEverything, lastSuccess: lastSuccess)
+        // Only a destination that gives checksums can tell that a file is still the one sent from here
+        var sent = destination.givesChecksums ? SentFiles(storage: storage, place: destination.place) : nil
+        var takenIn = 0
         for month in months {
             try Task.checkCancellation()
-            guard try !LocationBackup.make(from: LocationStore.shared.modelContext, month: month).points.isEmpty else { continue }
-            // As with Google Drive, take in what the file already holds before replacing it. The file is on this
-            // iPhone (iOS fetches it first if it was moved off to iCloud), so it is simply read every time
-            if let existing = try await store.read(name: month.fileName) {
-                takenIn += try takeIn(existing)
+            // A month with no records here is left alone: nothing is written, so nothing can be lost
+            guard try !LocationBackup.make(from: store.modelContext, month: month).points.isEmpty else { continue }
+            // Replacing the file would drop whatever it holds that this iPhone does not have (after moving to a new
+            // iPhone or reinstalling, or when another device backs up to the same folder). So when the file there is
+            // not known to be the one this iPhone last sent, take its records in first. With Google Drive, Drive's
+            // SHA-256 of the file is compared with the SHA-256 of what was sent, so the usual run downloads nothing.
+            // An iCloud Drive file is on this iPhone (iOS fetches it first if it was moved off to iCloud), so it is
+            // simply read every time
+            let existing = files[month.fileName]
+            if let existing, needsMerge(remoteChecksum: existing.checksum, sentChecksum: sent?.checksum(of: month.fileName)),
+               let remote = try await destination.read(existing) {
+                takenIn += try takeIn(remote, store: store)
             }
-            let backup = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month)
-            try await store.save(backup.fileData(), name: month.fileName)
+            let data = try LocationBackup.make(from: store.modelContext, month: month).fileData()
+            try await destination.write(data, name: month.fileName, replacing: existing)
+            sent?.setChecksum(sha256Hex(data), of: month.fileName)
         }
-        if takenIn == 0 {
-            storage.set(Self.iCloudCompleteMarker, "completeFolderID")
-        }
+        // Records taken in can belong to months this run did not write (older than the oldest record was, or a
+        // neighbouring month of a file split in local time). Then every month goes again next time; that run finds
+        // its own files there and reads nothing it does not have to. The mark is cleared, not just left unset: an
+        // earlier run may have set it
+        storage.set(takenIn == 0 ? destination.place : nil, "completeFolderID")
     }
 
     /// Add the records of a backup file found at the destination to the store (only the ones missing here).
-    /// A file that cannot be read as a backup is skipped: it is about to be replaced, and it has nothing to take
+    /// A file that cannot be read as a backup is skipped: it is about to be replaced, and it has nothing to take.
     /// Returns the number of records added
-    private func takeIn(_ fileData: Data) throws -> Int {
+    private static func takeIn(_ fileData: Data, store: LocationStore) throws -> Int {
         guard fileData.count <= LocationBackup.maxFileSize,
               let backup = try? LocationBackup(fileData: fileData).sanitized().backup else { return 0 }
-        return try LocationStore.shared.merge(backup)
+        return try store.merge(backup)
     }
 
     /// Whether the file at the destination must be read before it is replaced: always, unless it is known to be

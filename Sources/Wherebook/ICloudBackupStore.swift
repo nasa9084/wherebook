@@ -39,12 +39,11 @@ struct ICloudBackupStore {
         }.value
     }
 
-    /// Whether the folder already has backup files. If the user emptied it, every month is saved again
-    func hasBackupFiles() async throws -> Bool {
+    /// The names of everything in the folder, including ".<name>.icloud" for a file in iCloud that is not on this iPhone
+    func fileNames() async throws -> [String] {
         let folder = folder
         return try await Task.detached(priority: .utility) {
-            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-            return names.contains(where: Self.isBackupFileName)
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
         }.value
     }
 
@@ -88,14 +87,5 @@ struct ICloudBackupStore {
                 throw error
             }
         }.value
-    }
-
-    /// "2026-12.json.gz", or ".2026-12.json.gz.icloud" for a file that is in iCloud but not downloaded to this iPhone
-    nonisolated static func isBackupFileName(_ name: String) -> Bool {
-        var name = name
-        if name.hasPrefix("."), name.hasSuffix(".icloud") {
-            name = String(name.dropFirst().dropLast(".icloud".count))
-        }
-        return name.range(of: #"^\d{4}-\d{2}\.json\.gz$"#, options: .regularExpression) != nil
     }
 }
