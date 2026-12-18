@@ -81,7 +81,8 @@ describe("MCP over HTTP", () => {
       ["2026-12-02", 0],
     ]);
 
-    const visits = await call("find_visits", { ...OFFICE, radius_m: 100 });
+    const visits = await call("find_visits", { ...OFFICE, radius_m: 100, start: "2026-11-01", end: "2026-12-31" });
+    expect(visits.searched).toEqual({ start: "2026-11-01T00:00:00+09:00", end: "2027-01-01T00:00:00+09:00" });
     expect(visits.total_visits).toBe(1);
     expect(visits.visits[0].arrival).toBe("2026-12-01T08:30:00+09:00");
 
