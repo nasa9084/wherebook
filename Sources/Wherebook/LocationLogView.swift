@@ -31,8 +31,8 @@ struct LocationLogView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // The store could not be opened: this launch's records are lost when the app quits, so say it up front
-                if let status = LocationStore.shared.openStatusText {
+                // The store could not be opened or the last save failed: records can be lost, so say it up front
+                if let status = LocationStore.shared.statusText {
                     Label(status, systemImage: "exclamationmark.triangle.fill")
                         .font(.lineSeed(.footnote))
                         .foregroundStyle(.orange)

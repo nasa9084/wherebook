@@ -585,6 +585,22 @@
         }
       }
     },
+    "iPhoneの空き容量が足りず、記録を開けませんでした。この起動の間は、メモリの中だけに記録します。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open the records because the iPhone is out of space. Until the app restarts, records are kept in memory only."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneの空き容量が足りず、記録を開けませんでした。この起動の間は、メモリの中だけに記録します。"
+          }
+        }
+      }
+    },
     "「ファイル」アプリの「iCloud Drive」→「Wherebook」フォルダに保存します。Wherebook が書き込むのはこの iPhone の中までで、iCloud へのアップロードは iOS が行います（モバイル通信を使うかどうかは、iOS の iCloud の設定に従います）。保存先のファイルは、ほかの Apple のデバイスからも見られます。" : {
       "localizations" : {
         "en" : {
@@ -1413,6 +1429,38 @@
         }
       }
     },
+    "再起動のあと、まだロックが解除されていないため記録を保存できませんでした。ロックを解除すると保存を再開します。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the records because the iPhone hasn't been unlocked since it restarted. Saving resumes once you unlock it."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動のあと、まだロックが解除されていないため記録を保存できませんでした。ロックを解除すると保存を再開します。"
+          }
+        }
+      }
+    },
+    "再起動のあと、まだロックが解除されていないため記録を開けませんでした。この起動の間は、メモリの中だけに記録します。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open the records because the iPhone hasn't been unlocked since it restarted. Until the app restarts, records are kept in memory only."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動のあと、まだロックが解除されていないため記録を開けませんでした。この起動の間は、メモリの中だけに記録します。"
+          }
+        }
+      }
+    },
     "処理しています…" : {
       "localizations" : {
         "en" : {
@@ -2065,6 +2113,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記録はこの iPhone の中に保存しています。外に出るのは、上のバックアップを書き出したときと、Google Drive・iCloud Drive への自動バックアップを使うときだけです。"
+          }
+        }
+      }
+    },
+    "記録を保存できていません。iPhoneの空き容量が足りません。空きを作ると、保存を再開します。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records aren't being saved because the iPhone is out of space. Saving resumes once you free up space."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を保存できていません。iPhoneの空き容量が足りません。空きを作ると、保存を再開します。"
+          }
+        }
+      }
+    },
+    "記録を保存できていません（%@）。続くときは、設定の「バックアップを書き出す」で記録を退避してください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records aren't being saved (%@). If this continues, keep a copy with “Export Backup” in Settings."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を保存できていません（%@）。続くときは、設定の「バックアップを書き出す」で記録を退避してください。"
           }
         }
       }

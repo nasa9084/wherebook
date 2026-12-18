@@ -73,10 +73,12 @@ final class LocationStore {
     }
 
     /// An explanation when the store could not be opened (shown on the settings screen). nil if there is no problem
-    var openStatusText: String? { openStatus?.text }
+    var statusText: String? { (openStatus ?? saveStatus)?.text }
     /// Whether records are saved to the device. false when the store could not be opened and this launch records in memory only
     var isPersistent: Bool { openStatus == nil }
     private let openStatus: LocationStoreOpener.Status?
+    /// Set while the last save has not gone through, cleared by the next save that does
+    private(set) var saveStatus: LocationStoreOpener.Status?
 
     /// For use from backup (LocationBackup.swift)
     var modelContext: ModelContext { container.mainContext }
@@ -104,6 +106,17 @@ final class LocationStore {
 
     // MARK: - Recording
 
+    /// Save, and remember a failure so that the screens can say so. What could not be saved stays in the context,
+    /// so the next save writes it too
+    private func save() {
+        do {
+            try context.save()
+            saveStatus = nil
+        } catch {
+            saveStatus = .saveFailed(LocationStoreOpener.cause(of: error))
+        }
+    }
+
     /// Whether `location` repeats `last`: within a few seconds of it and no farther from it than the movement threshold
     /// and its own error. iOS can deliver the same place twice in a row (a visit and a large movement, or the last
     /// location again right after a relaunch); points that are close in time but apart in place are a fast move and are kept
@@ -130,7 +143,7 @@ final class LocationStore {
             accuracy: location.horizontalAccuracy,
             recordedInBackground: UIApplication.shared.applicationState != .active
         ))
-        try? context.save()
+        save()
     }
 
     // MARK: - Search
@@ -192,12 +205,12 @@ final class LocationStore {
     func deleteAll() {
         try? context.delete(model: LocationPoint.self)
         try? context.delete(model: StayVisit.self)
-        try? context.save()
+        save()
     }
 
     func delete(before date: Date) {
         try? context.delete(model: LocationPoint.self, where: #Predicate<LocationPoint> { $0.timestamp < date })
-        try? context.save()
+        save()
     }
 }
 

@@ -286,3 +286,67 @@ final class LocationRecorderMovementTests: XCTestCase {
         XCTAssertTrue(LocationRecorder.isMovement(from: anchor, to: location(north: 120, accuracy: 80)))
     }
 }
+
+/// Telling why the records could not be opened or saved
+@MainActor
+final class LocationStoreCauseTests: XCTestCase {
+    private typealias Opener = LocationStoreOpener
+
+    private let plenty: Int64 = 5 * 1024 * 1024 * 1024
+    private let someError = NSError(domain: "SwiftData.SwiftDataError", code: 1)
+
+    private func circumstances(
+        free: Int64?, unlocked: Bool = true, readable: Bool = true
+    ) -> LocationStoreOpener.Circumstances {
+        LocationStoreOpener.Circumstances(freeBytes: free, isProtectedDataAvailable: unlocked, isStoreReadable: readable)
+    }
+
+    func testLittleFreeSpaceIsOutOfSpaceWhateverTheError() {
+        XCTAssertEqual(Opener.cause(of: someError, circumstances: circumstances(free: 1024)), .outOfSpace)
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: Opener.lowSpaceBytes)),
+            .other("SwiftData.SwiftDataError 1")
+        )
+    }
+
+    func testDiskFullErrorsAreOutOfSpaceEvenWhenFreeSpaceIsUnknown() {
+        let cocoa = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)
+        let posix = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let sqliteKey = NSError(domain: NSCocoaErrorDomain, code: 134_030, userInfo: ["NSSQLiteErrorDomain": 13])
+        let nested = NSError(domain: NSCocoaErrorDomain, code: 134_030, userInfo: [
+            NSUnderlyingErrorKey: NSError(domain: "NSSQLiteErrorDomain", code: 13),
+        ])
+        for error in [cocoa, posix, sqliteKey, nested] {
+            XCTAssertEqual(Opener.cause(of: error, circumstances: circumstances(free: nil)), .outOfSpace, "\(error)")
+        }
+        // Another SQLite code is not "full"
+        let ioError = NSError(domain: NSCocoaErrorDomain, code: 134_030, userInfo: ["NSSQLiteErrorDomain": 10])
+        XCTAssertEqual(
+            Opener.cause(of: ioError, circumstances: circumstances(free: plenty)), .other("NSCocoaErrorDomain 134030")
+        )
+    }
+
+    /// "Locked" needs both signs: the device is locked and the store cannot be read
+    func testLockedNeedsBothTheLockAndAnUnreadableStore() {
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: plenty, unlocked: false, readable: false)),
+            .locked
+        )
+        // Locked, but the store is readable (unlocked once since the restart): the lock is not the cause
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: plenty, unlocked: false, readable: true)),
+            .other("SwiftData.SwiftDataError 1")
+        )
+        XCTAssertEqual(
+            Opener.cause(of: someError, circumstances: circumstances(free: plenty, unlocked: true, readable: false)),
+            .other("SwiftData.SwiftDataError 1")
+        )
+    }
+
+    func testEachCauseHasItsOwnText() {
+        let causes: [LocationStoreOpener.Cause] = [.outOfSpace, .locked, .other("X 1")]
+        let texts = causes.map { Opener.Status.openFailed($0).text } + causes.map { Opener.Status.saveFailed($0).text }
+        XCTAssertEqual(Set(texts).count, 6)
+        XCTAssertTrue(Opener.Status.saveFailed(.other("X 1")).text.contains("X 1"))
+    }
+}

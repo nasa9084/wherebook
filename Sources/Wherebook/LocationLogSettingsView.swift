@@ -64,7 +64,7 @@ struct LocationLogSettingsView: View {
             Section("記録") {
                 LabeledContent("記録した点", value: String(localized: "\(pointCount)件"))
                 LabeledContent("保存場所", value: LocationStore.shared.storeLocationText)
-                if let status = LocationStore.shared.openStatusText {
+                if let status = LocationStore.shared.statusText {
                     Text(status)
                         .font(.lineSeed(.footnote))
                         .foregroundStyle(.secondary)
