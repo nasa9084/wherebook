@@ -23,7 +23,7 @@ interface RawPoint {
   bg?: unknown;
 }
 
-/** Monthly backup file name, e.g. `2026-12.json.gz`. The month is in the phone's local time */
+/** Monthly backup file name, e.g. `2026-12.json.gz`. The month is in UTC (in the phone's local time in files written by the app up to 1.2) */
 const MONTHLY_FILE = /^(\d{4})-(\d{2})\.json(\.gz)?$/;
 
 /** The month (`YYYY-MM`) a backup file holds, or undefined if the name is not a monthly backup */

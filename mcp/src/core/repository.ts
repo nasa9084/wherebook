@@ -3,7 +3,7 @@ import { utcMonthsBetween } from "./time";
 import type { BackupStore, StoredFile } from "../storage/types";
 
 export interface MonthFile {
-  /** `YYYY-MM`, in the phone's local time */
+  /** `YYYY-MM`: a UTC month (a month of the phone's local time in files written by the app up to 1.2) */
   month: string;
   file: StoredFile;
 }
@@ -80,7 +80,7 @@ export class LocationRepository {
 
   /**
    * Points with `startMs <= t < endMs`, sorted by time, without duplicates. Files are split by the
-   * phone's local month, so the months on either side are read too when the range touches them
+   * phone's local month up to app version 1.2 (by UTC month since), so the months on either side are read too when the range touches them
    */
   async points(startMs: number, endMs: number): Promise<Point[]> {
     if (endMs <= startMs) return [];

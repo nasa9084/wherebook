@@ -87,6 +87,33 @@ final class BackupMonthTests: LocationStoreTestCase {
         XCTAssertEqual(BackupMonth(containing: date(2026, 12, 31, 23), calendar: utc), BackupMonth(year: 2026, month: 12))
     }
 
+    /// Months are split in UTC wherever the iPhone is: 2026-01-01 08:59 in Japan is still December
+    func testMonthsAreSplitInUTC() {
+        XCTAssertEqual(BackupMonth.calendar.timeZone.secondsFromGMT(), 0)
+        let newYearMorningInJapan = date(2025, 12, 31, 23)
+        XCTAssertEqual(BackupMonth(containing: newYearMorningInJapan), BackupMonth(year: 2025, month: 12))
+        XCTAssertEqual(BackupMonth(year: 2026, month: 1).start(), date(2026, 1, 1))
+        XCTAssertEqual(
+            CloudBackupService.monthsToSend(oldest: nil, now: date(2026, 1, 1), sendEverything: false),
+            [BackupMonth(year: 2025, month: 12), BackupMonth(year: 2026, month: 1)]
+        )
+    }
+
+    /// The first run after the change from local months sends every month again, once
+    func testChangeToUTCMonthsSendsEveryMonthAgainOnce() {
+        let storage = SettingsStorage(prefix: "cloudBackupTest")
+        defer {
+            storage.set(nil, "completeFolderID")
+            storage.set(nil, "monthBoundary")
+        }
+        storage.set("folder", "completeFolderID")
+        XCTAssertTrue(CloudBackupService.migrateMonthBoundary(storage: storage))
+        XCTAssertNil(storage.string("completeFolderID"))
+        storage.set("folder", "completeFolderID")
+        XCTAssertFalse(CloudBackupService.migrateMonthBoundary(storage: storage))
+        XCTAssertEqual(storage.string("completeFolderID"), "folder")
+    }
+
     func testUsualRunSendsThisMonthAndLastMonth() {
         let months = CloudBackupService.monthsToSend(
             oldest: date(2024, 5, 1), now: date(2026, 1, 15), sendEverything: false, calendar: utc

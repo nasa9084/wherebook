@@ -4,17 +4,27 @@ import Foundation
 import SwiftData
 import UIKit
 
-/// A calendar month of records, saved to Google Drive or iCloud Drive as one file such as "2026-12.json.gz"
+/// A calendar month of records, saved to Google Drive or iCloud Drive as one file such as "2026-12.json.gz".
+/// Months are split in UTC, so a point belongs to the same file wherever the iPhone is. With local months, a point
+/// near the turn of a month moved to another month's file after travelling across time zones, and could end up in
+/// a file that was no longer re-sent (in no file at all)
 struct BackupMonth: Hashable, Comparable {
     let year: Int
     let month: Int
+
+    /// The calendar that splits records into monthly files: Gregorian, UTC
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }()
 
     init(year: Int, month: Int) {
         self.year = year
         self.month = month
     }
 
-    init(containing date: Date, calendar: Calendar = .current) {
+    init(containing date: Date, calendar: Calendar = BackupMonth.calendar) {
         let parts = calendar.dateComponents([.year, .month], from: date)
         year = parts.year ?? 1970
         month = parts.month ?? 1
@@ -25,8 +35,8 @@ struct BackupMonth: Hashable, Comparable {
     var previous: BackupMonth { month == 1 ? BackupMonth(year: year - 1, month: 12) : BackupMonth(year: year, month: month - 1) }
     var next: BackupMonth { month == 12 ? BackupMonth(year: year + 1, month: 1) : BackupMonth(year: year, month: month + 1) }
 
-    /// The first moment of the month, in local time
-    func start(calendar: Calendar = .current) -> Date? {
+    /// The first moment of the month (00:00 UTC on the 1st)
+    func start(calendar: Calendar = BackupMonth.calendar) -> Date? {
         calendar.date(from: DateComponents(year: year, month: month, day: 1))
     }
 
@@ -49,7 +59,9 @@ struct BackupMonth: Hashable, Comparable {
 extension LocationBackup {
     /// The records of one month, in the same format as the manual export (so the file can be imported as it is)
     @MainActor
-    static func make(from context: ModelContext, month: BackupMonth, calendar: Calendar = .current) throws -> LocationBackup {
+    static func make(
+        from context: ModelContext, month: BackupMonth, calendar: Calendar = BackupMonth.calendar
+    ) throws -> LocationBackup {
         guard let start = month.start(calendar: calendar), let end = month.next.start(calendar: calendar) else {
             return LocationBackup(exportedAt: Date(), points: [])
         }
@@ -101,7 +113,7 @@ final class CloudBackupService: ObservableObject {
     /// Months to send. The first time a folder is used, every month that has records; after that, this month and last month,
     /// and every month since the last successful run when that was longer ago (the backup was off, or signed out, for months)
     static func monthsToSend(
-        oldest: Date?, now: Date, sendEverything: Bool, lastSuccess: Date? = nil, calendar: Calendar = .current
+        oldest: Date?, now: Date, sendEverything: Bool, lastSuccess: Date? = nil, calendar: Calendar = BackupMonth.calendar
     ) -> [BackupMonth] {
         let current = BackupMonth(containing: now, calendar: calendar)
         if sendEverything {
@@ -124,6 +136,18 @@ final class CloudBackupService: ObservableObject {
     /// Called after an import, which can add points to months that are no longer re-sent
     nonisolated static func markIncomplete() {
         SettingsStorage(prefix: "cloudBackup").set(nil, "completeFolderID")
+    }
+
+    /// Versions up to 1.2 split the months in the iPhone's local time. The first run after the change to UTC sends
+    /// every month again, so every file at the destination is rewritten with UTC months. Nothing is lost on the way:
+    /// each old file's records are taken in before it is replaced, and a file whose month has no records here is left alone.
+    /// Harmless on a new install (every month is sent on the first run anyway). Returns whether it changed anything
+    @discardableResult
+    nonisolated static func migrateMonthBoundary(storage: SettingsStorage = SettingsStorage(prefix: "cloudBackup")) -> Bool {
+        guard storage.string("monthBoundary") != "utc" else { return false }
+        storage.set(nil, "completeFolderID")
+        storage.set("utc", "monthBoundary")
+        return true
     }
 
     // MARK: - Triggers
@@ -195,6 +219,8 @@ final class CloudBackupService: ObservableObject {
 
         let drive = GoogleDriveClient(auth: auth, session: session)
         let folder = try await resolveFolder(drive)
+        Self.migrateMonthBoundary(storage: storage)
+        var takenIn = 0
         let sendEverything = storage.string("completeFolderID") != folder
         let months = Self.monthsToSend(
             oldest: LocationStore.shared.oldestDate, now: Date(), sendEverything: sendEverything, lastSuccess: settings.lastSuccess
@@ -211,7 +237,7 @@ final class CloudBackupService: ObservableObject {
             let existing = try await drive.findFile(named: month.fileName, in: folder)
             if let existing, Self.needsMerge(remoteChecksum: existing.sha256Checksum, sentChecksum: sent.checksum(of: month.fileName)) {
                 let remote = try await drive.download(id: existing.id, maxSize: LocationBackup.maxFileSize)
-                try takeIn(remote)
+                takenIn += try takeIn(remote)
             }
             let data = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month).fileData()
             try await drive.upload(
@@ -219,12 +245,19 @@ final class CloudBackupService: ObservableObject {
             )
             sent.setChecksum(Self.sha256Hex(data), of: month.fileName)
         }
-        storage.set(folder, "completeFolderID")
+        // Records taken in can belong to months this run did not write (older than the oldest record was, or a
+        // neighbouring month of a file split in local time). Then every month goes again next time; that run finds
+        // its own files there and downloads nothing
+        if takenIn == 0 {
+            storage.set(folder, "completeFolderID")
+        }
     }
 
     /// Write the monthly files to iCloud Drive › Wherebook. iOS uploads them afterwards
     private func saveToICloudDrive() async throws {
         let store = try await ICloudBackupStore.open()
+        Self.migrateMonthBoundary(storage: storage)
+        var takenIn = 0
         // Everything again if the last complete run went elsewhere, or if the folder was emptied
         var sendEverything = storage.string("completeFolderID") != Self.iCloudCompleteMarker
         if !sendEverything {
@@ -239,20 +272,23 @@ final class CloudBackupService: ObservableObject {
             // As with Google Drive, take in what the file already holds before replacing it. The file is on this
             // iPhone (iOS fetches it first if it was moved off to iCloud), so it is simply read every time
             if let existing = try await store.read(name: month.fileName) {
-                try takeIn(existing)
+                takenIn += try takeIn(existing)
             }
             let backup = try LocationBackup.make(from: LocationStore.shared.modelContext, month: month)
             try await store.save(backup.fileData(), name: month.fileName)
         }
-        storage.set(Self.iCloudCompleteMarker, "completeFolderID")
+        if takenIn == 0 {
+            storage.set(Self.iCloudCompleteMarker, "completeFolderID")
+        }
     }
 
     /// Add the records of a backup file found at the destination to the store (only the ones missing here).
     /// A file that cannot be read as a backup is skipped: it is about to be replaced, and it has nothing to take
-    private func takeIn(_ fileData: Data) throws {
+    /// Returns the number of records added
+    private func takeIn(_ fileData: Data) throws -> Int {
         guard fileData.count <= LocationBackup.maxFileSize,
-              let backup = try? LocationBackup(fileData: fileData).sanitized().backup else { return }
-        _ = try LocationStore.shared.merge(backup)
+              let backup = try? LocationBackup(fileData: fileData).sanitized().backup else { return 0 }
+        return try LocationStore.shared.merge(backup)
     }
 
     /// Whether the file at the destination must be read before it is replaced: always, unless it is known to be

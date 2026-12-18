@@ -1685,6 +1685,22 @@
         }
       }
     },
+    "月は協定世界時（UTC）で区切ります。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Months are split in UTC."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月は協定世界時（UTC）で区切ります。"
+          }
+        }
+      }
+    },
     "期間を選ぶ" : {
       "localizations" : {
         "en" : {
