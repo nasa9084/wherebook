@@ -64,6 +64,7 @@ fi
 # Boot the simulator after the build finishes. The first boot uses up the machine for a few minutes,
 # and booting during the build stretched it from 2 to 18 minutes (the total wait is the same either way)
 t=$SECONDS
+.github/scripts/turn-off-simulator-services.sh "$UDID"
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 summary "- Simulator boot: $((SECONDS - t)) s"
@@ -87,6 +88,7 @@ run_group() {
   if [ "$name" = ui-app-launch ]; then scheme=("${app_launch[@]}"); fi
   xcodebuild test-without-building "${scheme[@]}" "${only[@]}" ${retry[@]+"${retry[@]}"} \
     -parallel-testing-enabled NO \
+    -collect-test-diagnostics never \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
     -resultBundlePath "build/$name.xcresult" 2>&1 | quiet | tee "build/$name.log" || result=$?
   if [ "$result" -eq 0 ]; then
