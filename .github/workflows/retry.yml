@@ -1,0 +1,21 @@
+name: Retry unstarted jobs
+
+# GitHub is often short of Macs and cancels a job before it starts ("The job was not acquired by Runner").
+# When that happens in the workflows below (every one with a job on a Mac), run those jobs again.
+# How it decides is in nasa9084/kanaria (.github/scripts/retry-unstarted-jobs.sh)
+on:
+  workflow_run:
+    workflows: [Build, Test, Screenshots, Upload to TestFlight (Wherebook)]
+    types: [completed]
+
+# Grant no permissions by default
+permissions: {}
+
+jobs:
+  retry:
+    if: contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    permissions:
+      contents: read
+      checks: read
+      actions: write
+    uses: nasa9084/kanaria/.github/workflows/retry.yml@main
