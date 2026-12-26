@@ -44,6 +44,7 @@ mkdir -p build
 xcodebuild build-for-testing "${destination[@]}" -resultBundlePath build/screenshots-build.xcresult 2>&1 \
   | grep -E "error:|warning: .*DemoData|BUILD (SUCCEEDED|FAILED)" || true
 
+"$(dirname "$0")/turn-off-simulator-services.sh" "$UDID"
 xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 # A clean status bar (Apple's usual 9:41, full battery and signal)
@@ -57,7 +58,7 @@ xcrun simctl install "$UDID" "$app"
 xcrun simctl privacy "$UDID" grant location-always "$BUNDLE_ID"
 
 # The simulator sometimes fails to launch the app ("did not return a process handle"); run the test again once then
-xcodebuild test-without-building "${destination[@]}" -retry-tests-on-failure -test-iterations 2 \
+xcodebuild test-without-building "${destination[@]}" -retry-tests-on-failure -test-iterations 2 -collect-test-diagnostics never \
   -resultBundlePath build/screenshots.xcresult 2>&1 \
   | grep -E "Test (Case|Suite)|error|XCTAssert|^\[screen\]" || true
 
