@@ -136,29 +136,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.ScreenshotUITests
         GENERATE_INFOPLIST_FILE: YES
-  # Shows how each way of the Live Activity trial looks and behaves (.github/workflows/activity-probe.yml)
-  ActivityProbeUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - Tests/ActivityProbe
-    dependencies:
-      - target: LocationLogApp
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: tech.web-apps.wherebook.tests.ActivityProbeUITests
-        GENERATE_INFOPLIST_FILE: YES
 schemes:
-  ActivityProbe:
-    build:
-      targets:
-        LocationLogApp: all
-        ActivityProbeUITests: [test]
-    test:
-      config: Debug
-      targets:
-        - ActivityProbeUITests
-
   # Schemes for App Store export (used by the archive step in .github/workflows/testflight.yml) and the build check. Built in Release
   Wherebook:
     build:
