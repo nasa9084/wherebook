@@ -80,8 +80,10 @@ jobs:
           expect "LocationLogApp UIBackgroundModes:2" "$(get "$APP" UIBackgroundModes:2)" ""
           expect "LocationLogApp BGTaskSchedulerPermittedIdentifiers" "$(get "$APP" BGTaskSchedulerPermittedIdentifiers:0)" tech.web-apps.wherebook.backup
           [ -n "$(get "$APP" NSLocationAlwaysAndWhenInUseUsageDescription)" ] || { echo "::error::$APP has no location usage description"; fail=1; }
-          # No extensions
-          [ ! -d "$P/$APP/PlugIns" ] || { echo "::error::$APP contains extensions"; fail=1; }
+          # The only extension is the widget extension that draws the Live Activity
+          expect "LocationLogApp PlugIns" "$(ls "$P/$APP/PlugIns" | tr '\n' ' ')" "RecordingActivityWidget.appex "
+          expect "RecordingActivityWidget CFBundleIdentifier" "$(get "$APP/PlugIns/RecordingActivityWidget.appex" CFBundleIdentifier)" tech.web-apps.wherebook.activity
+          expect "LocationLogApp NSSupportsLiveActivities" "$(get "$APP" NSSupportsLiveActivities)" true
           # English is the development region, so devices in a language the app lacks show English
           expect "LocationLogApp CFBundleDevelopmentRegion" "$(get "$APP" CFBundleDevelopmentRegion)" en
           # The UI and the location usage descriptions in English and Japanese

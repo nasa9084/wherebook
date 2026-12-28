@@ -21,7 +21,7 @@ There is no Mac, so tests run only on GitHub Actions (`.github/workflows/test.ym
 Apart from the tests, `build.yml` also runs on every PR and push to main. It distributes nothing (distribution happens only when `testflight.yml` is run manually).
 
 - `build` job: builds Wherebook (scheme `Wherebook`) as an unsigned Release build
-- Then it checks the app's Info.plist and contents (PrivacyInfo.xcprivacy is present, iPhone only, Bundle ID, location usage descriptions and background location, no extensions, the home-screen name is Wherebook with no localized override, and so on). The job fails if anything differs
+- Then it checks the app's Info.plist and contents (PrivacyInfo.xcprivacy is present, iPhone only, Bundle ID, location usage descriptions and background location, the Live Activity widget as the only extension, the home-screen name is Wherebook with no localized override, and so on). The job fails if anything differs
 - It shares nothing with the test workflow (no caches or artifacts)
 
 ## What runs when

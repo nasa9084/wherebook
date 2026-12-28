@@ -1,0 +1,37 @@
+name: Live Activity probe
+
+# Screenshots of the Dynamic Island in each way of the Live Activity trial (Tests/ActivityProbe)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - Tests/ActivityProbe/**
+      - Apps/RecordingActivityWidget/**
+      - .github/scripts/probe-activity.sh
+      - .github/workflows/activity-probe.yml
+
+permissions: {}
+
+concurrency:
+  group: activity-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Xcode and generate the project
+        run: .github/scripts/setup-xcode.sh
+      - name: Probe
+        run: .github/scripts/probe-activity.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: activity-probe
+          path: build/probe

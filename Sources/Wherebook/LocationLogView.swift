@@ -74,6 +74,19 @@ struct LocationLogView: View {
                 LocationLogSettingsView()
             }
         }
+        // A tap on the Live Activity
+        .onOpenURL { url in
+            switch RecordingActivityLink(url) {
+            case .today:
+                (start, end) = Self.initialRange
+                tab = .time
+                showsSettings = false
+            case .settings:
+                showsSettings = true
+            case nil:
+                break
+            }
+        }
     }
 }
 
