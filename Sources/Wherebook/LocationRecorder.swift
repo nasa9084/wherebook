@@ -57,9 +57,9 @@ final class LocationRecorder: NSObject, ObservableObject {
         case off
         /// CLLocationUpdate held by CLBackgroundActivitySession, as with showsIndicator: iOS draws its mark too
         case withMark
-        /// CLLocationUpdate held by the Live Activity alone. Falls back to the standard updates while there is none
-        case activityOnly
-        /// Standard updates, as without showsIndicator: the recording does not depend on the Live Activity
+        // CLLocationUpdate held by the Live Activity alone (WWDC23 session 10180 says that is enough) is not offered: on the
+        // iOS 27 simulator the updates stopped within a minute of leaving the app, although the activity was on screen
+        /// Standard updates, as without showsIndicator
         case standardUpdates
 
         var id: String { rawValue }
@@ -68,8 +68,7 @@ final class LocationRecorder: NSObject, ObservableObject {
             switch self {
             case .off: String(localized: "出さない")
             case .withMark: String(localized: "A: iOS の表示と両方出す")
-            case .activityOnly: String(localized: "B: Live Activity だけで記録を続ける")
-            case .standardUpdates: String(localized: "C: iOS の表示を出さない記録方法と組み合わせる")
+            case .standardUpdates: String(localized: "B: iOS の表示を出さない記録方法と組み合わせる")
             }
         }
     }
@@ -81,13 +80,9 @@ final class LocationRecorder: NSObject, ObservableObject {
         }
     }
 
-    /// When B last had to go on with the standard updates because the Live Activity was gone (to judge the trial)
-    @Published private(set) var lastFallback: Date? = SettingsStorage(prefix: "locationLog").date(LocationRecorder.lastFallbackKey)
-
     private let activity = RecordingActivity()
 
     private static let activityTrialKey = "activityTrial"
-    private static let lastFallbackKey = "activityTrialFallback"
     private static let modeKey = "mode"
     private static let showsIndicatorKey = "showsIndicator"
     private let storage = SettingsStorage(prefix: "locationLog")
@@ -100,7 +95,6 @@ final class LocationRecorder: NSObject, ObservableObject {
         showsIndicator = SettingsStorage(prefix: "locationLog").bool(Self.showsIndicatorKey) ?? true
         activityTrial = SettingsStorage(prefix: "locationLog").string(Self.activityTrialKey).flatMap(ActivityTrial.init) ?? .off
         super.init()
-        activity.onEnd = { [weak self] in self?.activityDidEnd() }
         // Start the history from the current mode (does nothing if it is already the last entry)
         ModeHistory().record(mode.rawValue)
         manager.delegate = self
@@ -113,11 +107,7 @@ final class LocationRecorder: NSObject, ObservableObject {
 
     /// The app came to the foreground, the only place where a Live Activity can be started
     func appBecameActive() {
-        guard wantsActivity else { return }
-        activity.startOrRenew()
-        if activityTrial == .activityOnly, isStandardUpdating, activity.isRunning {
-            apply()
-        }
+        if wantsActivity { activity.startOrRenew() }
     }
 
     private var isAuthorized: Bool {
@@ -129,20 +119,6 @@ final class LocationRecorder: NSObject, ObservableObject {
         if DemoData.isActive { return false }
         #endif
         return mode == .detailed && activityTrial != .off && isAuthorized
-    }
-
-    private func activityDidEnd() {
-        guard wantsActivity, activityTrial == .activityOnly else { return }
-        fallBackToStandardUpdates()
-    }
-
-    /// Nothing keeps CLLocationUpdate going in the background any more, and a CLBackgroundActivitySession cannot be started there
-    private func fallBackToStandardUpdates() {
-        guard !isStandardUpdating else { return }
-        lastFallback = Date()
-        storage.setDate(lastFallback, Self.lastFallbackKey)
-        stopLiveUpdates()
-        startStandardUpdates()
     }
 
     /// Restart recording to match the current setting and permission
@@ -169,10 +145,8 @@ final class LocationRecorder: NSObject, ObservableObject {
         if mode == .detailed {
             switch activityTrial {
             case .off where showsIndicator, .withMark:
-                startLiveUpdates(holdingSession: true)
-            case .activityOnly where activity.isRunning:
-                startLiveUpdates(holdingSession: false)
-            case .off, .activityOnly, .standardUpdates:
+                startLiveUpdates()
+            case .off, .standardUpdates:
                 startStandardUpdates()
             }
         }
@@ -197,8 +171,8 @@ final class LocationRecorder: NSObject, ObservableObject {
 
     /// Start receiving location updates. When stationary, iOS rests the GPS, and it resumes automatically when movement starts.
     /// iOS judges stationarity with the motion sensors, so the app needs no motion permission
-    private func startLiveUpdates(holdingSession: Bool) {
-        if holdingSession { backgroundSession = CLBackgroundActivitySession() }
+    private func startLiveUpdates() {
+        backgroundSession = CLBackgroundActivitySession()
         liveTask = Task { [weak self] in
             do {
                 for try await update in CLLocationUpdate.liveUpdates(.otherNavigation) {
@@ -222,10 +196,6 @@ final class LocationRecorder: NSObject, ObservableObject {
     private func handleLiveUpdate(_ update: CLLocationUpdate) {
         if isStationary != update.isStationary {
             isStationary = update.isStationary
-        }
-        if update.insufficientlyInUse, activityTrial == .activityOnly, UIApplication.shared.applicationState == .background {
-            fallBackToStandardUpdates()
-            return
         }
         guard let location = update.location else { return }
         recordFine(location)

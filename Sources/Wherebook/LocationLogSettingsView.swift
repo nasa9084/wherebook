@@ -54,9 +54,6 @@ struct LocationLogSettingsView: View {
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
-                    if recorder.activityTrial == .activityOnly, let date = recorder.lastFallback {
-                        LabeledContent("通常の記録に切り替わった日時", value: LocationQueries.dateTimeText(date))
-                    }
                 } header: {
                     Text("Live Activity（試作）")
                 } footer: {

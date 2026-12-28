@@ -265,34 +265,18 @@
         }
       }
     },
-    "B: Live Activity だけで記録を続ける" : {
+    "B: iOS の表示を出さない記録方法と組み合わせる" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "B: Keep Recording with the Live Activity Alone"
+            "value" : "B: Combine with Recording Without the iOS Indicator"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "B: Live Activity だけで記録を続ける"
-          }
-        }
-      }
-    },
-    "C: iOS の表示を出さない記録方法と組み合わせる" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C: Combine with Recording Without the iOS Indicator"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C: iOS の表示を出さない記録方法と組み合わせる"
+            "value" : "B: iOS の表示を出さない記録方法と組み合わせる"
           }
         }
       }
@@ -2685,22 +2669,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通った道まで"
-          }
-        }
-      }
-    },
-    "通常の記録に切り替わった日時" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switched to Regular Recording"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通常の記録に切り替わった日時"
           }
         }
       }

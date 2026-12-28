@@ -6,11 +6,8 @@ final class ActivityProbeTests: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    func testOffWithMark() { probe("off-mark", trial: "off", mark: true) }
-    func testOffWithoutMark() { probe("off-nomark", trial: "off", mark: false) }
     func testWithMark() { probe("a-with-mark", trial: "withMark", mark: true) }
-    func testActivityOnly() { probe("b-activity-only", trial: "activityOnly", mark: true) }
-    func testStandardUpdates() { probe("c-standard", trial: "standardUpdates", mark: true) }
+    func testStandardUpdates() { probe("b-standard", trial: "standardUpdates", mark: true) }
 
     private func probe(_ name: String, trial: String, mark: Bool) {
         app.launchArguments = [
@@ -45,8 +42,25 @@ final class ActivityProbeTests: XCTestCase {
         sleep(4)
         print("[probe] \(name): after the tap the app is \(app.state.rawValue) (4 = in front)")
         shoot("\(name)-6-tapped")
-        app.activate()
-        sleep(3)
+        // The "Settings" button of the expanded view
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        island.press(forDuration: 1.5)
+        sleep(1)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.73, dy: 0)).withOffset(CGVector(dx: 0, dy: 113)).tap()
+        sleep(4)
+        shoot("\(name)-7-settings")
+        // The Lock Screen
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shoot("\(name)-8-lock")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.launch()
         print("[probe] \(name): \(points()) at the end")
         app.terminate()
     }

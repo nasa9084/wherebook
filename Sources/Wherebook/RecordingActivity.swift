@@ -39,9 +39,6 @@ struct DayDistance: Equatable {
 final class RecordingActivity {
     typealias LiveActivity = Activity<RecordingActivityAttributes>
 
-    /// Called when it ended without the app asking: after 8 hours, or removed by the person
-    var onEnd: (() -> Void)?
-
     /// Opening the app replaces an activity older than this, so that the 8 hours count from about the last time the app was open
     private static let renewalAge: TimeInterval = 60 * 60
 
@@ -112,7 +109,6 @@ final class RecordingActivity {
                 if state == .ended || state == .dismissed {
                     self?.activity = nil
                     self?.shownState = nil
-                    self?.onEnd?()
                     return
                 }
             }
