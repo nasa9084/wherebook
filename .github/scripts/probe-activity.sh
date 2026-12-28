@@ -20,7 +20,12 @@ xcrun simctl privacy "$UDID" grant location-always "$BUNDLE_ID"
 # About 45 km north from Ueno Park at 10 m/s, long enough for the whole run
 xcrun simctl location "$UDID" start --speed=10 --interval=1 35.7148,139.7731 36.1200,139.7731
 
-xcodebuild test-without-building "${destination[@]}" -parallel-testing-enabled NO -collect-test-diagnostics never \
+# The first launch on a fresh simulator is slow enough to fail the first test: get it over with
+xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
+sleep 45
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+
+xcodebuild test-without-building "${destination[@]}" -parallel-testing-enabled NO -collect-test-diagnostics never -retry-tests-on-failure -test-iterations 2 \
   -resultBundlePath build/probe.xcresult 2>&1 | grep -E "Test Case|error|\[probe\]" | tee build/probe/log.txt || true
 xcrun simctl spawn "$UDID" log show --last 25m --style compact \
   --predicate 'process == "LocationLogApp" AND (subsystem CONTAINS "CoreLocation" OR subsystem CONTAINS "activitykit")' \
@@ -28,5 +33,9 @@ xcrun simctl spawn "$UDID" log show --last 25m --style compact \
 
 xcrun xcresulttool export attachments --path build/probe.xcresult --output-path build/attachments
 jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' build/attachments/manifest.json \
-  | while IFS=$'\t' read -r file name; do cp "build/attachments/$file" "build/probe/${name%%_*}.png"; done
+  | while IFS=$'\t' read -r file name; do
+      # Only this test's own screenshots, not Xcode's attachments (whose names an artifact may not contain)
+      base="${name%%_*}"
+      if [[ "$base" =~ ^[a-z-]+-[0-9]-[a-z-]+$ ]]; then cp "build/attachments/$file" "build/probe/$base.png"; fi
+    done
 ls build/probe

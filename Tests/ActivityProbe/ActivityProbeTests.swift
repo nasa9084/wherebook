@@ -24,7 +24,7 @@ final class ActivityProbeTests: XCTestCase {
         print("[probe] \(name): \(points()) at the start")
         XCUIDevice.shared.press(.home)
         for index in 1...4 {
-            sleep(index == 1 ? 5 : 30)
+            sleep(index == 1 ? 5 : 20)
             shoot("\(name)-\(index)-home")
         }
         for line in springboard.debugDescription.split(separator: "\n")
