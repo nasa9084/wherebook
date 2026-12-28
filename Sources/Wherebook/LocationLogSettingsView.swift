@@ -33,7 +33,7 @@ struct LocationLogSettingsView: View {
                 Text(recorder.mode.detail)
             }
 
-            if recorder.mode == .detailed {
+            if recorder.mode == .detailed, recorder.activityTrial == .off {
                 Section {
                     Toggle("記録中の表示を出す", isOn: $recorder.showsIndicator)
                 } footer: {
@@ -42,6 +42,22 @@ struct LocationLogSettingsView: View {
                     } else {
                         Text("表示を出さない方法で記録します。止まっている間は iOS が GPS を休ませ、大きく動いたときに再開するため、動き出しの数百 m は記録されないことがあります。位置情報が「使用中のみ」の許可だと、iOS が表示を出します。")
                     }
+                }
+            }
+
+            if recorder.mode == .detailed {
+                Section {
+                    Picker("Live Activity（試作）", selection: $recorder.activityTrial) {
+                        ForEach(LocationRecorder.ActivityTrial.allCases) { trial in
+                            Text(trial.title).tag(trial)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("Live Activity（試作）")
+                } footer: {
+                    Text("今日の移動距離をダイナミックアイランドとロック画面に出します。8時間たつか、ロック画面で消すと終わり、次にアプリを開いたときにまた出ます。")
                 }
             }
 

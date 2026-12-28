@@ -249,6 +249,38 @@
         }
       }
     },
+    "A: iOS の表示と両方出す" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A: Show Along with the iOS Indicator"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A: iOS の表示と両方出す"
+          }
+        }
+      }
+    },
+    "B: iOS の表示を出さない記録方法と組み合わせる" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "B: Combine with Recording Without the iOS Indicator"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "B: iOS の表示を出さない記録方法と組み合わせる"
+          }
+        }
+      }
+    },
     "Google Drive からの応答を読めませんでした。" : {
       "localizations" : {
         "en" : {
@@ -389,6 +421,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google アカウント"
+          }
+        }
+      }
+    },
+    "Live Activity（試作）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activity (Trial)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activity（試作）"
           }
         }
       }
@@ -1257,6 +1305,38 @@
         }
       }
     },
+    "今日の移動" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance Today"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の移動"
+          }
+        }
+      }
+    },
+    "今日の移動距離をダイナミックアイランドとロック画面に出します。8時間たつか、ロック画面で消すと終わり、次にアプリを開いたときにまた出ます。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows today's distance in the Dynamic Island and on the Lock Screen. It ends after 8 hours or when you remove it from the Lock Screen, and comes back the next time you open the app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の移動距離をダイナミックアイランドとロック画面に出します。8時間たつか、ロック画面で消すと終わり、次にアプリを開いたときにまた出ます。"
+          }
+        }
+      }
+    },
     "位置を記録しません。" : {
       "localizations" : {
         "en" : {
@@ -1477,6 +1557,22 @@
         }
       }
     },
+    "出さない" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't Show"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出さない"
+          }
+        }
+      }
+    },
     "制限あり" : {
       "localizations" : {
         "en" : {
@@ -1505,6 +1601,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "削除"
+          }
+        }
+      }
+    },
+    "地図" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図"
           }
         }
       }
@@ -1701,6 +1813,22 @@
         }
       }
     },
+    "最後の記録 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last recorded %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後の記録 %@"
+          }
+        }
+      }
+    },
     "最近記録した点" : {
       "localizations" : {
         "en" : {
@@ -1793,6 +1921,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次の予定"
+          }
+        }
+      }
+    },
+    "止まっています" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stationary"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "止まっています"
           }
         }
       }
@@ -1905,6 +2049,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移動のあらまし"
+          }
+        }
+      }
+    },
+    "移動を記録中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording your path"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動を記録中"
+          }
+        }
+      }
+    },
+    "移動中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動中"
           }
         }
       }

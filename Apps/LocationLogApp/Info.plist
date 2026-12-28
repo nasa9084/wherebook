@@ -8,6 +8,9 @@
 	<string>Used to record the places you pass through.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Used to keep recording while the app is closed.</string>
+	<!-- The Live Activity while recording "down to the path taken" (Apps/RecordingActivityWidget) -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

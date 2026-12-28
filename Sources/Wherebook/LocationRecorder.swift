@@ -52,6 +52,37 @@ final class LocationRecorder: NSObject, ObservableObject {
         }
     }
 
+    /// The trial of Wherebook's own Live Activity. Only matters in .detailed, where anything but .off takes the place of showsIndicator
+    enum ActivityTrial: String, CaseIterable, Identifiable {
+        case off
+        /// CLLocationUpdate held by CLBackgroundActivitySession, as with showsIndicator: iOS draws its mark too
+        case withMark
+        // CLLocationUpdate held by the Live Activity alone (WWDC23 session 10180 says that is enough) is not offered: on the
+        // iOS 27 simulator the updates stopped within a minute of leaving the app, although the activity was on screen
+        /// Standard updates, as without showsIndicator
+        case standardUpdates
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .off: String(localized: "出さない")
+            case .withMark: String(localized: "A: iOS の表示と両方出す")
+            case .standardUpdates: String(localized: "B: iOS の表示を出さない記録方法と組み合わせる")
+            }
+        }
+    }
+
+    @Published var activityTrial: ActivityTrial {
+        didSet {
+            storage.set(activityTrial.rawValue, Self.activityTrialKey)
+            apply()
+        }
+    }
+
+    private let activity = RecordingActivity()
+
+    private static let activityTrialKey = "activityTrial"
     private static let modeKey = "mode"
     private static let showsIndicatorKey = "showsIndicator"
     private let storage = SettingsStorage(prefix: "locationLog")
@@ -62,6 +93,7 @@ final class LocationRecorder: NSObject, ObservableObject {
         // The removed "stays only" mode (raw value "visits") maps to the lightest remaining mode so recording keeps going
         mode = Mode(rawValue: saved == "visits" ? Mode.coarse.rawValue : saved) ?? .off
         showsIndicator = SettingsStorage(prefix: "locationLog").bool(Self.showsIndicatorKey) ?? true
+        activityTrial = SettingsStorage(prefix: "locationLog").string(Self.activityTrialKey).flatMap(ActivityTrial.init) ?? .off
         super.init()
         // Start the history from the current mode (does nothing if it is already the last entry)
         ModeHistory().record(mode.rawValue)
@@ -71,6 +103,22 @@ final class LocationRecorder: NSObject, ObservableObject {
 
     func start() {
         apply()
+    }
+
+    /// The app came to the foreground, the only place where a Live Activity can be started
+    func appBecameActive() {
+        if wantsActivity { activity.startOrRenew() }
+    }
+
+    private var isAuthorized: Bool {
+        authorization == .authorizedAlways || authorization == .authorizedWhenInUse
+    }
+
+    private var wantsActivity: Bool {
+        #if DEBUG
+        if DemoData.isActive { return false }
+        #endif
+        return mode == .detailed && activityTrial != .off && isAuthorized
     }
 
     /// Restart recording to match the current setting and permission
@@ -85,16 +133,20 @@ final class LocationRecorder: NSObject, ObservableObject {
         // arguments) after the demo-generating run quit, and the screenshot test then found that copy on screen
         if DemoData.isActive { return }
         #endif
-        guard mode != .off, authorization == .authorizedAlways || authorization == .authorizedWhenInUse else {
-            return
+        if wantsActivity {
+            activity.startOrRenew()
+        } else {
+            activity.end()
         }
+        guard mode != .off, isAuthorized else { return }
         // Delivered when the device moves about as far as a cell tower change. iOS relaunches the app in the background for it
         // even if it has been terminated (needs the "Always" permission). This is what keeps recording alive after a termination
         manager.startMonitoringSignificantLocationChanges()
         if mode == .detailed {
-            if showsIndicator {
+            switch activityTrial {
+            case .off where showsIndicator, .withMark:
                 startLiveUpdates()
-            } else {
+            case .off, .standardUpdates:
                 startStandardUpdates()
             }
         }
@@ -111,7 +163,11 @@ final class LocationRecorder: NSObject, ObservableObject {
     /// The last recorded location
     private var anchor: CLLocation?
     /// Whether iOS has judged the device to be stationary and rested the GPS (for display)
-    @Published private(set) var isStationary = false
+    @Published private(set) var isStationary = false {
+        didSet {
+            if isStationary != oldValue { activity.setStationary(isStationary) }
+        }
+    }
 
     /// Start receiving location updates. When stationary, iOS rests the GPS, and it resumes automatically when movement starts.
     /// iOS judges stationarity with the motion sensors, so the app needs no motion permission
@@ -211,6 +267,7 @@ final class LocationRecorder: NSObject, ObservableObject {
               abs(location.timestamp.timeIntervalSinceNow) < 24 * 60 * 60
         else { return }
         LocationStore.shared.add(location)
+        activity.add(location)
     }
 }
 

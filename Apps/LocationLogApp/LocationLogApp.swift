@@ -25,6 +25,7 @@ struct LocationLogApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                LocationRecorder.shared.appBecameActive()
                 CloudBackupService.shared.runIfDue()
             case .background:
                 CloudBackupService.shared.scheduleBackgroundRefresh()

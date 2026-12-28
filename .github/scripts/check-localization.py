@@ -10,7 +10,7 @@ import re
 import sys
 
 CATALOG = "Sources/Wherebook/Localizable.xcstrings"
-SOURCES = "Sources/Wherebook/*.swift"
+SOURCES = ["Sources/Wherebook/*.swift", "Apps/RecordingActivityWidget/*.swift"]
 JAPANESE = re.compile("[ぁ-んァ-ヶ一-龥]")
 SPECIFIER = re.compile(r"%(?:\d+\$)?(?:lld|ld|d|@|f|\.\d+f)")
 
@@ -60,7 +60,7 @@ def main():
     keys = {SPECIFIER.sub("{}", key): key for key in strings}
     errors = []
     used = set()
-    for path in sorted(glob.glob(SOURCES)):
+    for path in sorted(path for pattern in SOURCES for path in glob.glob(pattern)):
         with open(path, encoding="utf-8") as f:
             for number, line in enumerate(f, 1):
                 if line.lstrip().startswith("//"):
