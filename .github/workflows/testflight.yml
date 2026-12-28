@@ -121,8 +121,17 @@ jobs:
             -archivePath "$work/$SCHEME.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             archive
-          # Resolved build settings of every target the scheme builds (used to find each bundle's entitlements)
-          xcodebuild "${common[@]}" -showBuildSettings -json > "$work/build-settings.json"
+          # Resolved build settings of every target in the project (used to find each bundle's entitlements).
+          # Not per scheme: -scheme -showBuildSettings lists only the scheme's own build targets, not the
+          # dependencies it embeds (the widget extension). -destination is for scheme builds only, so use -sdk.
+          # Test targets are listed too; they have their own bundle IDs, so they never match a bundle in the archive
+          xcodebuild -project Wherebook.xcodeproj \
+            -alltargets \
+            -configuration Release \
+            -sdk iphoneos \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -showBuildSettings -json > "$work/build-settings.json"
 
       # The export keeps only the entitlements already present in each bundle's signature, so an unsigned
       # bundle would lose e.g. its App Group. Sign every bundle ad hoc (no certificate) with its own target's
